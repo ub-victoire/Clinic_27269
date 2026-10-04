@@ -4,7 +4,7 @@
 
     1. Identify the entities nd relationship types(1-1? 1-N? N_N?).
     2. Decide where each foreign key lives, and which N-N must be promoted to an entity.
-    3. Verify the generated tables in MySQL Workbench - explain each column to your neighbor.
+    3. Verify the generated tables in PostgreSQL - explain each column to your neighbor.
 
 ## API Query Requirements
 

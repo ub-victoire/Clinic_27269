@@ -262,15 +262,15 @@
     },
     {
       "name": "29. Get Specializations Nobody Offers",
-      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/specializations/unoffered", "host": ["{{baseUrl}}], "path": ["api", "specializations", "unoffered"]}}
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/specializations/unoffered", "host": ["{{baseUrl}}"], "path": ["api", "specializations", "unoffered"]}}
     },
     {
       "name": "30. Get Patients of Doctor",
-      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/doctors/{{doctorId}}/patients", "host": ["{{baseUrl}}], "path": ["api", "doctors", "{{doctorId}}", "patients"]}}
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/doctors/{{doctorId}}/patients", "host": ["{{baseUrl}}"], "path": ["api", "doctors", "{{doctorId}}", "patients"]}}
     },
     {
       "name": "31. Patients for Missing Doctor (expects 404)",
-      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/doctors/999999999/patients", "host": ["{{baseUrl}}], "path": ["api", "doctors", "999999999", "patients"]}},
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/doctors/999999999/patients", "host": ["{{baseUrl}}"], "path": ["api", "doctors", "999999999", "patients"]}},
       "event": [{"listen": "test", "script": {"exec": ["pm.test('Missing doctor returns HTTP 404', function () {", "  pm.response.to.have.status(404);", "  pm.expect(pm.response.json().message).to.eql('The doctor with that id does not exist');", "});"], "type": "text/javascript"}}]
     },
     {

@@ -24,7 +24,13 @@ public class DoctorSchemaBackfill implements ApplicationRunner {
     @Override
     @Transactional
     public void run(ApplicationArguments args) {
-        jdbcTemplate.execute("ALTER TABLE doctor ALTER COLUMN office_id DROP NOT NULL");
+        Boolean officeIdNullable = jdbcTemplate.queryForObject(
+            "SELECT is_nullable = 'YES' FROM information_schema.columns " +
+                "WHERE table_schema = current_schema() AND table_name = 'doctor' AND column_name = 'office_id'",
+            Boolean.class);
+        if (Boolean.FALSE.equals(officeIdNullable)) {
+            jdbcTemplate.execute("ALTER TABLE doctor ALTER COLUMN office_id DROP NOT NULL");
+        }
 
         List<Doctor> legacyDoctors = doctorRepository.findAll().stream()
                 .filter(doctor -> doctor.getFirstName() == null || doctor.getLastName() == null)
