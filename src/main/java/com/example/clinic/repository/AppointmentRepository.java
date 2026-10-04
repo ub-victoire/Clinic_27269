@@ -3,10 +3,12 @@ package com.example.clinic.repository;
 import com.example.clinic.entity.Appointment;
 import com.example.clinic.entity.AppointmentStatus;
 import com.example.clinic.dto.DoctorAppointmentCountDto;
+import com.example.clinic.dto.BusiestOfficeDto;
 import com.example.clinic.dto.PastPendingAppointmentDto;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.domain.Pageable;
 import java.time.LocalDate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -23,6 +25,15 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
             boolean existsByDoctor_DoctorIdAndDateAndStatusNot(Long doctorId, LocalDate date, AppointmentStatus status);
             boolean existsByDoctor_DoctorIdAndDateAndStatusNotAndAppointmentIdNot(
                     Long doctorId, LocalDate date, AppointmentStatus status, Long appointmentId);
+
+            @Query("SELECT a.status, COUNT(a) FROM Appointment a GROUP BY a.status")
+            List<Object[]> countAppointmentsPerStatus();
+
+            @Query("SELECT new com.example.clinic.dto.BusiestOfficeDto(o.officeId, o.roomNumber, COUNT(a)) " +
+                    "FROM Appointment a JOIN a.doctor d JOIN d.office o " +
+                    "GROUP BY o.officeId, o.roomNumber " +
+                    "ORDER BY COUNT(a) DESC, o.officeId ASC")
+            List<BusiestOfficeDto> findBusiestOffices(Pageable pageable);
 
     @Query("SELECT new com.example.clinic.dto.PastPendingAppointmentDto(a.patient.fullName, a.doctor.fullName, a.date) " +
             "FROM Appointment a " +

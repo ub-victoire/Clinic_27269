@@ -25,7 +25,7 @@ erDiagram
         int doctor_id FK
         date date
         string reason
-        string status
+        AppointmentStatus status
     }
     OFFICE {
         int office_id PK

@@ -16,9 +16,8 @@ import java.util.List;
  * Represents a medical specialization (e.g., Cardiology, Neurology).
  * Maps to the SPECIALIZATION table from the ER diagram.
  *
- * Note: like Office, this is a plain entity with no foreign keys.
- * The N-N relationship with Doctor is implemented via the
- * DoctorSpecialization junction entity, not here.
+ * The doctor collection maps the doctor_specialization junction table;
+ * DoctorSpecializationService writes links to that table.
  */
 @Entity
 @Table(name = "specialization")
