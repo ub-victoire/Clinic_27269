@@ -128,7 +128,7 @@ Or run directly with Maven:
 
 ```bash
 cd /home/victoire/Desktop/My_Projects/clinic
-export DB_PASSWORD='Ushindi@123!'
+export DB_PASSWORD='your_postgres_password'
 ./mvnw spring-boot:run
 ```
 
