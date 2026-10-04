@@ -29,6 +29,11 @@ public class SpecializationController {
         return specializationService.getAll();
     }
 
+    @GetMapping("/unoffered")
+    public List<Specialization> getUnoffered() {
+        return specializationService.getUnoffered();
+    }
+
     @GetMapping("/{id}")
     public Specialization getById(@PathVariable Long id) {
         return specializationService.getById(id);

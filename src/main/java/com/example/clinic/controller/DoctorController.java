@@ -2,6 +2,7 @@ package com.example.clinic.controller;
 
 import com.example.clinic.dto.DoctorRequest;
 import com.example.clinic.entity.Doctor;
+import com.example.clinic.entity.Patient;
 import com.example.clinic.service.DoctorService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -29,6 +30,21 @@ public class DoctorController {
     @GetMapping
     public List<Doctor> getAll() {
         return doctorService.getAll();
+    }
+
+    @GetMapping("/specialization/{specializationName}")
+    public List<Doctor> getBySpecializationName(@PathVariable String specializationName) {
+        return doctorService.getBySpecializationName(specializationName);
+    }
+
+    @GetMapping("/without-office")
+    public List<Doctor> getWithoutOffice() {
+        return doctorService.getWithoutOffice();
+    }
+
+    @GetMapping("/{id}/patients")
+    public List<Patient> getPatients(@PathVariable Long id) {
+        return doctorService.getPatients(id);
     }
 
     @GetMapping("/{id}")

@@ -4,6 +4,7 @@ import com.example.clinic.dto.AppointmentRequest;
 import com.example.clinic.dto.DoctorAppointmentCountDto;
 import com.example.clinic.dto.PastPendingAppointmentDto;
 import com.example.clinic.entity.Appointment;
+import com.example.clinic.entity.AppointmentStatus;
 import com.example.clinic.service.AppointmentService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -12,6 +13,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 
 @RestController
 @RequestMapping("/api/appointments")
@@ -32,6 +35,27 @@ public class AppointmentController {
     @GetMapping
     public List<Appointment> getAll() {
         return appointmentService.getAll();
+    }
+
+    @GetMapping("/status/{status}")
+    public List<Appointment> getByStatus(@PathVariable AppointmentStatus status) {
+        return appointmentService.getByStatus(status);
+    }
+
+    @GetMapping("/date-range")
+    public List<Appointment> getByDateRange(@RequestParam String startDate, @RequestParam String endDate) {
+        LocalDate start;
+        LocalDate end;
+        try {
+            start = LocalDate.parse(startDate);
+            end = LocalDate.parse(endDate);
+        } catch (DateTimeParseException ex) {
+            throw new IllegalArgumentException("Dates must use ISO format yyyy-MM-dd.");
+        }
+        if (start.isAfter(end)) {
+            throw new IllegalArgumentException("startDate must be on or before endDate.");
+        }
+        return appointmentService.getByDateRange(start, end);
     }
 
     @GetMapping("/doctor/{doctorId}/pending")

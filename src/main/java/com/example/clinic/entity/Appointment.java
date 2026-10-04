@@ -3,6 +3,7 @@ package com.example.clinic.entity;
 import java.time.LocalDate;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -42,7 +43,8 @@ public class Appointment {
     private String reason;
 
     @Column(name = "status")
-    private String status;
+    @Convert(converter = AppointmentStatusConverter.class)
+    private AppointmentStatus status;
 
     // ------------------------------------------------------------
     // Constructors
@@ -52,7 +54,7 @@ public class Appointment {
         // Required by JPA.
     }
 
-    public Appointment(Patient patient, Doctor doctor, LocalDate date, String reason, String status) {
+    public Appointment(Patient patient, Doctor doctor, LocalDate date, String reason, AppointmentStatus status) {
         this.patient = patient;
         this.doctor = doctor;
         this.date = date;
@@ -104,11 +106,11 @@ public class Appointment {
         this.reason = reason;
     }
 
-    public String getStatus() {
+    public AppointmentStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(AppointmentStatus status) {
         this.status = status;
     }
 }

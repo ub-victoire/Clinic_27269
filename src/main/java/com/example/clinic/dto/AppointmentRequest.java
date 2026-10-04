@@ -1,6 +1,7 @@
 package com.example.clinic.dto;
 
 import jakarta.validation.constraints.NotNull;
+import com.example.clinic.entity.AppointmentStatus;
 
 import java.time.LocalDate;
 
@@ -16,7 +17,7 @@ public class AppointmentRequest {
     private LocalDate date;
 
     private String reason;
-    private String status;
+    private AppointmentStatus status;
 
     public Long getPatientId() {
         return patientId;
@@ -50,11 +51,11 @@ public class AppointmentRequest {
         this.reason = reason;
     }
 
-    public String getStatus() {
+    public AppointmentStatus getStatus() {
         return status;
     }
 
-    public void setStatus(String status) {
+    public void setStatus(AppointmentStatus status) {
         this.status = status;
     }
 }

@@ -20,6 +20,10 @@ public class SpecializationService {
         return specializationRepository.findAll();
     }
 
+    public List<Specialization> getUnoffered() {
+        return specializationRepository.findUnofferedSpecializations();
+    }
+
     public Specialization getById(Long id) {
         return specializationRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Specialization not found with id: " + id));

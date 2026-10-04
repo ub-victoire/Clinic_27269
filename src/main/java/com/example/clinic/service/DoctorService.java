@@ -3,9 +3,11 @@ package com.example.clinic.service;
 import com.example.clinic.dto.DoctorRequest;
 import com.example.clinic.entity.Doctor;
 import com.example.clinic.entity.Office;
+import com.example.clinic.entity.Patient;
 import com.example.clinic.exception.ResourceNotFoundException;
 import com.example.clinic.repository.DoctorRepository;
 import com.example.clinic.repository.OfficeRepository;
+import com.example.clinic.repository.PatientRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -15,10 +17,13 @@ public class DoctorService {
 
     private final DoctorRepository doctorRepository;
     private final OfficeRepository officeRepository;
+    private final PatientRepository patientRepository;
 
-    public DoctorService(DoctorRepository doctorRepository, OfficeRepository officeRepository) {
+    public DoctorService(DoctorRepository doctorRepository, OfficeRepository officeRepository,
+                         PatientRepository patientRepository) {
         this.doctorRepository = doctorRepository;
         this.officeRepository = officeRepository;
+        this.patientRepository = patientRepository;
     }
 
     public List<Doctor> getAll() {
@@ -30,24 +35,35 @@ public class DoctorService {
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor not found with id: " + id));
     }
 
+    public List<Doctor> getBySpecializationName(String specializationName) {
+        return doctorRepository.findBySpecializationNameIgnoreCase(specializationName);
+    }
+
+    public List<Doctor> getWithoutOffice() {
+        return doctorRepository.findDoctorsWithoutOffice();
+    }
+
+    public List<Patient> getPatients(Long doctorId) {
+        if (!doctorRepository.existsById(doctorId)) {
+            throw new ResourceNotFoundException("The doctor with that id does not exist");
+        }
+        return patientRepository.findPatientsByDoctorId(doctorId);
+    }
+
     public Doctor create(DoctorRequest request) {
-        if (request == null || request.getFullName() == null || request.getFullName().isBlank()) {
-            throw new IllegalArgumentException("Doctor full name is required.");
-        }
-        if (request.getOfficeId() == null) {
-            throw new IllegalArgumentException("Office id is required.");
-        }
-
-        String fullName = request.getFullName().trim();
-        if (doctorRepository.existsByFullNameAndOffice_OfficeId(fullName, request.getOfficeId())) {
-            throw new IllegalArgumentException("Doctor with full name '" + fullName + "' in office id " + request.getOfficeId() + " already exists.");
-        }
-
-        Office office = officeRepository.findById(request.getOfficeId())
-                .orElseThrow(() -> new ResourceNotFoundException("Office not found with id: " + request.getOfficeId()));
-
         Doctor doctor = new Doctor();
-        doctor.setFullName(fullName);
+        applyName(doctor, request);
+        String fullName = doctor.getFullName();
+        Long officeId = request.getOfficeId();
+        boolean duplicate = officeId == null
+                ? doctorRepository.existsByFullNameAndOfficeIsNull(fullName)
+                : doctorRepository.existsByFullNameAndOffice_OfficeId(fullName, officeId);
+        if (duplicate) {
+            throw new IllegalArgumentException("Doctor with full name '" + fullName + "' already exists for that office.");
+        }
+
+        Office office = officeId == null ? null : officeRepository.findById(officeId)
+                .orElseThrow(() -> new ResourceNotFoundException("Office not found with id: " + officeId));
         doctor.setOffice(office);
         return doctorRepository.save(doctor);
     }
@@ -55,17 +71,10 @@ public class DoctorService {
     public Doctor update(Long id, DoctorRequest request) {
         Doctor doctor = getById(id);
 
-        if (request == null || request.getFullName() == null || request.getFullName().isBlank()) {
-            throw new IllegalArgumentException("Doctor full name is required.");
-        }
-        if (request.getOfficeId() == null) {
-            throw new IllegalArgumentException("Office id is required.");
-        }
-
-        Office office = officeRepository.findById(request.getOfficeId())
-                .orElseThrow(() -> new ResourceNotFoundException("Office not found with id: " + request.getOfficeId()));
-
-        doctor.setFullName(request.getFullName());
+        applyName(doctor, request);
+        Long officeId = request.getOfficeId();
+        Office office = officeId == null ? null : officeRepository.findById(officeId)
+            .orElseThrow(() -> new ResourceNotFoundException("Office not found with id: " + officeId));
         doctor.setOffice(office);
         return doctorRepository.save(doctor);
     }
@@ -73,5 +82,23 @@ public class DoctorService {
     public void delete(Long id) {
         Doctor doctor = getById(id);
         doctorRepository.delete(doctor);
+    }
+
+    private void applyName(Doctor doctor, DoctorRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("Doctor name is required.");
+        }
+        String firstName = request.getFirstName();
+        String lastName = request.getLastName();
+        if (firstName != null || lastName != null) {
+            if (firstName == null || firstName.isBlank() || lastName == null || lastName.isBlank()) {
+                throw new IllegalArgumentException("Both firstName and lastName are required.");
+            }
+            doctor.setNameParts(firstName, lastName);
+        } else if (request.getFullName() != null && !request.getFullName().isBlank()) {
+            doctor.setFullName(request.getFullName());
+        } else {
+            throw new IllegalArgumentException("Doctor fullName or both firstName and lastName are required.");
+        }
     }
 }

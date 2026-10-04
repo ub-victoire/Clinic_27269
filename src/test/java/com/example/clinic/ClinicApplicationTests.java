@@ -1,18 +1,24 @@
 package com.example.clinic;
 
 import com.example.clinic.entity.Appointment;
+import com.example.clinic.entity.AppointmentStatus;
+import com.example.clinic.entity.AppointmentStatusConverter;
 import com.example.clinic.entity.Doctor;
 import com.example.clinic.entity.DoctorSpecialization;
 import com.example.clinic.entity.Office;
 import com.example.clinic.entity.Patient;
 import com.example.clinic.entity.Specialization;
+import com.example.clinic.dto.PatientRequest;
+import com.example.clinic.dto.DoctorRequest;
 import com.example.clinic.repository.AppointmentRepository;
 import com.example.clinic.repository.DoctorRepository;
 import com.example.clinic.repository.DoctorSpecializationRepository;
 import com.example.clinic.repository.OfficeRepository;
 import com.example.clinic.repository.PatientRepository;
 import com.example.clinic.repository.SpecializationRepository;
+import com.example.clinic.service.PatientService;
 import com.example.clinic.service.AppointmentService;
+import com.example.clinic.service.DoctorService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,6 +44,9 @@ class ClinicApplicationTests {
 	private DoctorRepository doctorRepository;
 
 	@Autowired
+	private DoctorService doctorService;
+
+	@Autowired
 	private DoctorSpecializationRepository doctorSpecializationRepository;
 
 	@Autowired
@@ -46,10 +56,86 @@ class ClinicApplicationTests {
 	private PatientRepository patientRepository;
 
 	@Autowired
+	private PatientService patientService;
+
+	@Autowired
 	private SpecializationRepository specializationRepository;
 
 	@Test
 	void contextLoads() {
+	}
+
+	@Test
+	void readsLegacyMixedCaseAppointmentStatuses() {
+		AppointmentStatusConverter converter = new AppointmentStatusConverter();
+
+		assertThat(converter.convertToEntityAttribute("Scheduled")).isEqualTo(AppointmentStatus.SCHEDULED);
+		assertThat(AppointmentStatus.fromJson("scheduled")).isEqualTo(AppointmentStatus.SCHEDULED);
+	}
+
+	@Test
+	@Transactional
+	void findsPatientsByLastNameIgnoringCaseAndOrdersByFirstName() {
+		String lastName = "QueryLast" + UUID.randomUUID();
+		PatientRequest laterName = new PatientRequest();
+		laterName.setFirstName("Zara");
+		laterName.setLastName(lastName);
+		patientService.create(laterName);
+		PatientRequest earlierName = new PatientRequest();
+		earlierName.setFirstName("Amy");
+		earlierName.setLastName(lastName);
+		patientService.create(earlierName);
+		PatientRequest unrelated = new PatientRequest();
+		unrelated.setFirstName("Alex");
+		unrelated.setLastName("Other" + UUID.randomUUID());
+		patientService.create(unrelated);
+
+		var patients = patientRepository.findByLastNameIgnoreCaseOrderByFirstNameAsc(lastName.toLowerCase(Locale.ROOT));
+
+		assertThat(patients).extracting(Patient::getFirstName).containsExactly("Amy", "Zara");
+	}
+
+	@Test
+	@Transactional
+	void findsAppointmentsByEnumStatusInDateOrder() {
+		String suffix = UUID.randomUUID().toString();
+		Office office = officeRepository.saveAndFlush(new Office("STATUS-ROOM-" + suffix));
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("STATUS-DOCTOR-" + suffix, office));
+		Patient patient = patientRepository.saveAndFlush(new Patient("STATUS-PATIENT-" + suffix));
+		LocalDate earlierDate = LocalDate.of(2034, 4, 1);
+		LocalDate laterDate = LocalDate.of(2034, 4, 8);
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, laterDate, "Later pending", AppointmentStatus.PENDING));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, earlierDate, "Earlier pending", AppointmentStatus.PENDING));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, earlierDate.plusDays(1), "Completed", AppointmentStatus.COMPLETED));
+
+		var pending = appointmentRepository.findByStatusOrderByDateAsc(AppointmentStatus.PENDING).stream()
+				.filter(appointment -> appointment.getPatient().getFullName().equals(patient.getFullName()))
+				.toList();
+
+		assertThat(pending).extracting(Appointment::getDate).containsExactly(earlierDate, laterDate);
+	}
+
+	@Test
+	@Transactional
+	void findsAppointmentsBetweenInclusiveDatesInDateOrder() {
+		String suffix = UUID.randomUUID().toString();
+		Office office = officeRepository.saveAndFlush(new Office("RANGE-ROOM-" + suffix));
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("RANGE-DOCTOR-" + suffix, office));
+		Patient patient = patientRepository.saveAndFlush(new Patient("RANGE-PATIENT-" + suffix));
+		LocalDate startDate = LocalDate.of(2035, 5, 10);
+		LocalDate endDate = LocalDate.of(2035, 5, 20);
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, startDate.minusDays(1), "Before range", AppointmentStatus.PENDING));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, endDate, "End date", AppointmentStatus.SCHEDULED));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, startDate, "Start date", AppointmentStatus.COMPLETED));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, startDate.plusDays(4), "Within range", AppointmentStatus.PENDING));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, endDate.plusDays(1), "After range", AppointmentStatus.CANCELLED));
+
+		var inRange = appointmentRepository.findByDateBetweenOrderByDateAsc(startDate, endDate).stream()
+				.filter(appointment -> appointment.getPatient().getFullName().equals(patient.getFullName()))
+				.toList();
+
+		assertThat(inRange).extracting(Appointment::getDate)
+				.containsExactly(startDate, startDate.plusDays(4), endDate);
 	}
 
 	@Test
@@ -64,12 +150,12 @@ class ClinicApplicationTests {
 
 		LocalDate earlierDate = LocalDate.of(2031, 3, 1);
 		LocalDate laterDate = LocalDate.of(2031, 3, 10);
-		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, laterDate, "Later", "PENDING"));
-		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, earlierDate, "Earlier", "PENDING"));
-		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, LocalDate.of(2031, 2, 1), "Not pending", "SCHEDULED"));
-		appointmentRepository.saveAndFlush(new Appointment(patient, otherDoctor, earlierDate, "Other doctor", "PENDING"));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, laterDate, "Later", AppointmentStatus.PENDING));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, earlierDate, "Earlier", AppointmentStatus.PENDING));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, LocalDate.of(2031, 2, 1), "Not pending", AppointmentStatus.SCHEDULED));
+		appointmentRepository.saveAndFlush(new Appointment(patient, otherDoctor, earlierDate, "Other doctor", AppointmentStatus.PENDING));
 
-		var results = appointmentRepository.findByDoctor_DoctorIdAndStatusOrderByDateAsc(doctor.getDoctorId(), "PENDING");
+		var results = appointmentRepository.findByDoctor_DoctorIdAndStatusOrderByDateAsc(doctor.getDoctorId(), AppointmentStatus.PENDING);
 
 		assertThat(results).extracting(Appointment::getDate).containsExactly(earlierDate, laterDate);
 	}
@@ -84,12 +170,12 @@ class ClinicApplicationTests {
 		LocalDate pastDate = LocalDate.now().minusDays(3);
 		LocalDate today = LocalDate.now();
 
-		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, pastDate, "Past pending", "PENDING"));
-		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, today, "Today pending", "PENDING"));
-		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, today.plusDays(3), "Future pending", "PENDING"));
-		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, pastDate.minusDays(1), "Past scheduled", "SCHEDULED"));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, pastDate, "Past pending", AppointmentStatus.PENDING));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, today, "Today pending", AppointmentStatus.PENDING));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, today.plusDays(3), "Future pending", AppointmentStatus.PENDING));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, pastDate.minusDays(1), "Past scheduled", AppointmentStatus.SCHEDULED));
 
-		var patientAppointments = appointmentRepository.findPastPendingAppointments().stream()
+		var patientAppointments = appointmentRepository.findPastPendingAppointments(AppointmentStatus.PENDING).stream()
 				.filter(result -> result.getPatientName().equals(patient.getFullName()))
 				.toList();
 
@@ -112,9 +198,9 @@ class ClinicApplicationTests {
 		Patient patient = patientRepository.saveAndFlush(new Patient("COUNT-PATIENT-" + suffix));
 		LocalDate appointmentDate = LocalDate.now();
 
-		appointmentRepository.saveAndFlush(new Appointment(patient, busiestDoctor, appointmentDate, "First", "PENDING"));
-		appointmentRepository.saveAndFlush(new Appointment(patient, busiestDoctor, appointmentDate.plusDays(1), "Second", "COMPLETED"));
-		appointmentRepository.saveAndFlush(new Appointment(patient, otherDoctor, appointmentDate, "Third", "SCHEDULED"));
+		appointmentRepository.saveAndFlush(new Appointment(patient, busiestDoctor, appointmentDate, "First", AppointmentStatus.PENDING));
+		appointmentRepository.saveAndFlush(new Appointment(patient, busiestDoctor, appointmentDate.plusDays(1), "Second", AppointmentStatus.COMPLETED));
+		appointmentRepository.saveAndFlush(new Appointment(patient, otherDoctor, appointmentDate, "Third", AppointmentStatus.SCHEDULED));
 
 		var counts = appointmentRepository.countAppointmentsByDoctor().stream()
 				.filter(result -> List.of(busiestDoctor.getDoctorId(), otherDoctor.getDoctorId(), emptyDoctor.getDoctorId())
@@ -142,9 +228,9 @@ class ClinicApplicationTests {
 		doctorSpecializationRepository.saveAndFlush(new DoctorSpecialization(otherDoctor, otherSpecialization));
 
 		Appointment matchingAppointment = appointmentRepository.saveAndFlush(new Appointment(
-				matchingPatient, matchingDoctor, LocalDate.now(), "Matching specialty", "PENDING"));
+				matchingPatient, matchingDoctor, LocalDate.now(), "Matching specialty", AppointmentStatus.PENDING));
 		appointmentRepository.saveAndFlush(new Appointment(
-				otherPatient, otherDoctor, LocalDate.now(), "Other specialty", "PENDING"));
+				otherPatient, otherDoctor, LocalDate.now(), "Other specialty", AppointmentStatus.PENDING));
 
 		var results = appointmentRepository.findAppointmentsBySpecializationId(requestedSpecialization.getSpecializationId());
 
@@ -165,10 +251,10 @@ class ClinicApplicationTests {
 
 		for (int day = 0; day < 12; day++) {
 			appointmentRepository.saveAndFlush(new Appointment(
-					patient, doctor, firstDate.plusDays(day), "Page test " + day, "PENDING"));
+					patient, doctor, firstDate.plusDays(day), "Page test " + day, AppointmentStatus.PENDING));
 		}
 		appointmentRepository.saveAndFlush(new Appointment(
-				patient, otherDoctor, firstDate.minusDays(1), "Other doctor", "PENDING"));
+				patient, otherDoctor, firstDate.minusDays(1), "Other doctor", AppointmentStatus.PENDING));
 
 		var firstPage = appointmentService.getAppointmentsByDoctorPage(doctor.getDoctorId(), 1, 10);
 		var secondPage = appointmentService.getAppointmentsByDoctorPage(doctor.getDoctorId(), 2, 10);
@@ -180,6 +266,83 @@ class ClinicApplicationTests {
 		assertThat(firstPage.getContent().getLast().getDate()).isEqualTo(firstDate.plusDays(9));
 		assertThat(secondPage.getContent()).extracting(Appointment::getDate)
 				.containsExactly(firstDate.plusDays(10), firstDate.plusDays(11));
+	}
+
+	@Test
+	@Transactional
+	void findsDoctorsBySpecializationNameIgnoringCase() {
+		String suffix = UUID.randomUUID().toString();
+		Office office = officeRepository.saveAndFlush(new Office("B1-ROOM-" + suffix));
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("B1-DOCTOR-" + suffix, office));
+		Specialization specialization = specializationRepository.saveAndFlush(new Specialization("B1-Surgery-" + suffix));
+		doctorSpecializationRepository.saveAndFlush(new DoctorSpecialization(doctor, specialization));
+
+		var doctors = doctorRepository.findBySpecializationNameIgnoreCase(specialization.getName().toLowerCase(Locale.ROOT));
+
+		assertThat(doctors).extracting(Doctor::getDoctorId).containsExactly(doctor.getDoctorId());
+	}
+
+	@Test
+	@Transactional
+	void findsDoctorsWithoutOfficeSortedByLastName() {
+		String suffix = UUID.randomUUID().toString();
+		DoctorRequest laterLastName = new DoctorRequest();
+		laterLastName.setFirstName("Zoe");
+		laterLastName.setLastName("Zulu" + suffix);
+		Doctor zuluDoctor = doctorService.create(laterLastName);
+		DoctorRequest earlierLastName = new DoctorRequest();
+		earlierLastName.setFirstName("Amy");
+		earlierLastName.setLastName("Able" + suffix);
+		Doctor ableDoctor = doctorService.create(earlierLastName);
+		Office office = officeRepository.saveAndFlush(new Office("B2-ASSIGNED-ROOM-" + suffix));
+		Doctor assignedDoctor = doctorRepository.saveAndFlush(new Doctor("B2-ASSIGNED-DOCTOR-" + suffix, office));
+
+		var unassigned = doctorRepository.findDoctorsWithoutOffice().stream()
+				.filter(doctor -> List.of(zuluDoctor.getDoctorId(), ableDoctor.getDoctorId(), assignedDoctor.getDoctorId())
+						.contains(doctor.getDoctorId()))
+				.toList();
+
+		assertThat(unassigned).extracting(Doctor::getLastName)
+				.containsExactly(ableDoctor.getLastName(), zuluDoctor.getLastName());
+	}
+
+	@Test
+	@Transactional
+	void findsSpecializationsWithNoDoctorsUsingEmptyCollection() {
+		String suffix = UUID.randomUUID().toString();
+		Specialization unoffered = specializationRepository.saveAndFlush(new Specialization("Neurology-" + suffix));
+		Specialization offered = specializationRepository.saveAndFlush(new Specialization("Offered-" + suffix));
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("B3-DOCTOR-" + suffix, null));
+		doctorSpecializationRepository.saveAndFlush(new DoctorSpecialization(doctor, offered));
+
+		var unofferedSpecializations = specializationRepository.findUnofferedSpecializations();
+
+		assertThat(unofferedSpecializations).extracting(Specialization::getSpecializationId)
+				.contains(unoffered.getSpecializationId())
+				.doesNotContain(offered.getSpecializationId());
+	}
+
+	@Test
+	@Transactional
+	void findsDistinctPatientsWithAppointmentsForDoctor() {
+		String suffix = UUID.randomUUID().toString();
+		Office office = officeRepository.saveAndFlush(new Office("B4-ROOM-" + suffix));
+		Office otherOffice = officeRepository.saveAndFlush(new Office("B4-OTHER-ROOM-" + suffix));
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("B4-DOCTOR-" + suffix, office));
+		Doctor otherDoctor = doctorRepository.saveAndFlush(new Doctor("B4-OTHER-DOCTOR-" + suffix, otherOffice));
+		Patient firstPatient = patientRepository.saveAndFlush(new Patient("B4-FIRST-PATIENT-" + suffix));
+		Patient secondPatient = patientRepository.saveAndFlush(new Patient("B4-SECOND-PATIENT-" + suffix));
+		Patient otherDoctorPatient = patientRepository.saveAndFlush(new Patient("B4-OTHER-PATIENT-" + suffix));
+		LocalDate firstDate = LocalDate.of(2036, 6, 1);
+		appointmentRepository.saveAndFlush(new Appointment(firstPatient, doctor, firstDate, "First visit", AppointmentStatus.PENDING));
+		appointmentRepository.saveAndFlush(new Appointment(firstPatient, doctor, firstDate.plusDays(1), "Follow-up", AppointmentStatus.SCHEDULED));
+		appointmentRepository.saveAndFlush(new Appointment(secondPatient, doctor, firstDate.plusDays(2), "Second patient", AppointmentStatus.COMPLETED));
+		appointmentRepository.saveAndFlush(new Appointment(otherDoctorPatient, otherDoctor, firstDate, "Other doctor", AppointmentStatus.PENDING));
+
+		var patients = patientRepository.findPatientsByDoctorId(doctor.getDoctorId());
+
+		assertThat(patients).extracting(Patient::getPatientId)
+				.containsExactlyInAnyOrder(firstPatient.getPatientId(), secondPatient.getPatientId());
 	}
 
 }

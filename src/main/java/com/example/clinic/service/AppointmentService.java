@@ -4,6 +4,7 @@ import com.example.clinic.dto.AppointmentRequest;
 import com.example.clinic.dto.DoctorAppointmentCountDto;
 import com.example.clinic.dto.PastPendingAppointmentDto;
 import com.example.clinic.entity.Appointment;
+import com.example.clinic.entity.AppointmentStatus;
 import com.example.clinic.entity.Doctor;
 import com.example.clinic.entity.Patient;
 import com.example.clinic.exception.ResourceNotFoundException;
@@ -15,6 +16,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -37,11 +39,19 @@ public class AppointmentService {
     }
 
     public List<Appointment> getPendingByDoctor(Long doctorId) {
-        return appointmentRepository.findByDoctor_DoctorIdAndStatusOrderByDateAsc(doctorId, "PENDING");
+        return appointmentRepository.findByDoctor_DoctorIdAndStatusOrderByDateAsc(doctorId, AppointmentStatus.PENDING);
     }
 
     public List<PastPendingAppointmentDto> getPastPendingAppointments() {
-        return appointmentRepository.findPastPendingAppointments();
+        return appointmentRepository.findPastPendingAppointments(AppointmentStatus.PENDING);
+    }
+
+    public List<Appointment> getByStatus(AppointmentStatus status) {
+        return appointmentRepository.findByStatusOrderByDateAsc(status);
+    }
+
+    public List<Appointment> getByDateRange(LocalDate startDate, LocalDate endDate) {
+        return appointmentRepository.findByDateBetweenOrderByDateAsc(startDate, endDate);
     }
 
     public List<DoctorAppointmentCountDto> getAppointmentCountsByDoctor() {
@@ -88,12 +98,7 @@ public class AppointmentService {
         Doctor doctor = doctorRepository.findById(request.getDoctorId())
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor not found with id: " + request.getDoctorId()));
 
-        boolean duplicate = appointmentRepository.findByPatient_PatientId(request.getPatientId()).stream()
-                .anyMatch(a -> a.getDoctor().getDoctorId().equals(request.getDoctorId())
-                        && a.getDate().equals(request.getDate()));
-        if (duplicate) {
-            throw new IllegalArgumentException("Appointment for patient id " + request.getPatientId() + " with doctor id " + request.getDoctorId() + " on date " + request.getDate() + " already exists.");
-        }
+        ensureDoctorAvailable(request.getDoctorId(), request.getDate(), request.getStatus(), null);
 
         Appointment appointment = new Appointment();
         appointment.setPatient(patient);
@@ -126,6 +131,8 @@ public class AppointmentService {
         Doctor doctor = doctorRepository.findById(request.getDoctorId())
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor not found with id: " + request.getDoctorId()));
 
+        ensureDoctorAvailable(request.getDoctorId(), request.getDate(), request.getStatus(), id);
+
         appointment.setPatient(patient);
         appointment.setDoctor(doctor);
         appointment.setDate(request.getDate());
@@ -138,5 +145,21 @@ public class AppointmentService {
     public void delete(Long id) {
         Appointment appointment = getById(id);
         appointmentRepository.delete(appointment);
+    }
+
+    private void ensureDoctorAvailable(Long doctorId, LocalDate date, AppointmentStatus requestedStatus,
+                                       Long excludedAppointmentId) {
+        if (requestedStatus == AppointmentStatus.CANCELLED) {
+            return;
+        }
+
+        boolean doctorIsBooked = excludedAppointmentId == null
+                ? appointmentRepository.existsByDoctor_DoctorIdAndDateAndStatusNot(
+                        doctorId, date, AppointmentStatus.CANCELLED)
+                : appointmentRepository.existsByDoctor_DoctorIdAndDateAndStatusNotAndAppointmentIdNot(
+                        doctorId, date, AppointmentStatus.CANCELLED, excludedAppointmentId);
+        if (doctorIsBooked) {
+            throw new IllegalStateException("Doctor is already booked on that date");
+        }
     }
 }

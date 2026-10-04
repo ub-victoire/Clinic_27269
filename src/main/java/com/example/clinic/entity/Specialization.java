@@ -1,11 +1,16 @@
 package com.example.clinic.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Represents a medical specialization (e.g., Cardiology, Neurology).
@@ -26,6 +31,10 @@ public class Specialization {
 
     @Column(name = "name", nullable = false)
     private String name;
+
+    @JsonIgnore
+    @ManyToMany(mappedBy = "specializations")
+    private List<Doctor> doctors = new ArrayList<>();
 
     // ------------------------------------------------------------
     // Constructors
@@ -57,5 +66,9 @@ public class Specialization {
 
     public void setName(String name) {
         this.name = name;
+    }
+
+    public List<Doctor> getDoctors() {
+        return doctors;
     }
 }

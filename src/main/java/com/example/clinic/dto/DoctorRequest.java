@@ -1,14 +1,10 @@
 package com.example.clinic.dto;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-
 public class DoctorRequest {
 
-    @NotBlank(message = "fullName must not be blank")
     private String fullName;
-
-    @NotNull(message = "officeId must not be null")
+    private String firstName;
+    private String lastName;
     private Long officeId;
 
     public String getFullName() {
@@ -17,6 +13,22 @@ public class DoctorRequest {
 
     public void setFullName(String fullName) {
         this.fullName = fullName;
+    }
+
+    public String getFirstName() {
+        return firstName;
+    }
+
+    public void setFirstName(String firstName) {
+        this.firstName = firstName;
+    }
+
+    public String getLastName() {
+        return lastName;
+    }
+
+    public void setLastName(String lastName) {
+        this.lastName = lastName;
     }
 
     public Long getOfficeId() {

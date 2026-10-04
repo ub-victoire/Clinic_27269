@@ -66,7 +66,7 @@
       "request": {
         "method": "POST",
         "header": [{"key": "Content-Type", "value": "application/json"}],
-        "body": {"mode": "raw", "raw": "{\n  \"fullName\": \"John Doe\"\n}"},
+        "body": {"mode": "raw", "raw": "{\n  \"firstName\": \"John\",\n  \"lastName\": \"Doe\"\n}"},
         "url": {"raw": "{{baseUrl}}/api/patients", "host": ["{{baseUrl}}"], "path": ["api", "patients"]}
       },
       "event": [
@@ -231,16 +231,38 @@
       "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/appointments", "host": ["{{baseUrl}}"], "path": ["api", "appointments"]}}
     },
     {
-      "name": "23. Update Patient",
+      "name": "23. Find Patients by Last Name",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/patients/last-name/doe", "host": ["{{baseUrl}}"], "path": ["api", "patients", "last-name", "doe"]}}
+    },
+    {
+      "name": "24. Get Appointments by Status",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/appointments/status/PENDING", "host": ["{{baseUrl}}"], "path": ["api", "appointments", "status", "PENDING"]}}
+    },
+    {
+      "name": "25. Get Appointments by Date Range",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/appointments/date-range?startDate=2026-09-01&endDate=2026-09-30", "host": ["{{baseUrl}}"], "path": ["api", "appointments", "date-range"], "query": [{"key": "startDate", "value": "2026-09-01"}, {"key": "endDate", "value": "2026-09-30"}]}}
+    },
+    {
+      "name": "26. Attempt Double Booking (expects 409)",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\n  \"patientId\": {{patientId}},\n  \"doctorId\": {{doctorId}},\n  \"date\": \"2026-09-20\",\n  \"reason\": \"Double booking check\",\n  \"status\": \"SCHEDULED\"\n}"},
+        "url": {"raw": "{{baseUrl}}/api/appointments", "host": ["{{baseUrl}}"], "path": ["api", "appointments"]}
+      },
+      "event": [{"listen": "test", "script": {"exec": ["pm.test('Doctor double-booking returns HTTP 409', function () {", "  pm.response.to.have.status(409);", "  pm.expect(pm.response.json().message).to.eql('Doctor is already booked on that date');", "});"], "type": "text/javascript"}}]
+    },
+    {
+      "name": "27. Update Patient",
       "request": {
         "method": "PUT",
         "header": [{"key": "Content-Type", "value": "application/json"}],
-        "body": {"mode": "raw", "raw": "{\n  \"fullName\": \"John Updated\"\n}"},
+        "body": {"mode": "raw", "raw": "{\n  \"firstName\": \"John\",\n  \"lastName\": \"Updated\"\n}"},
         "url": {"raw": "{{baseUrl}}/api/patients/{{patientId}}", "host": ["{{baseUrl}}"], "path": ["api", "patients", "{{patientId}}"]}
       }
     },
     {
-      "name": "24. Update Appointment",
+      "name": "28. Update Appointment",
       "request": {
         "method": "PUT",
         "header": [{"key": "Content-Type", "value": "application/json"}],
@@ -249,27 +271,27 @@
       }
     },
     {
-      "name": "25. Delete Doctor Specialization",
+      "name": "29. Delete Doctor Specialization",
       "request": {"method": "DELETE", "url": {"raw": "{{baseUrl}}/api/doctor-specializations/{{doctorId}}/{{specializationId}}", "host": ["{{baseUrl}}"], "path": ["api", "doctor-specializations", "{{doctorId}}", "{{specializationId}}"]}}
     },
     {
-      "name": "26. Delete Appointment",
+      "name": "30. Delete Appointment",
       "request": {"method": "DELETE", "url": {"raw": "{{baseUrl}}/api/appointments/{{appointmentId}}", "host": ["{{baseUrl}}"], "path": ["api", "appointments", "{{appointmentId}}"]}}
     },
     {
-      "name": "27. Delete Doctor",
+      "name": "31. Delete Doctor",
       "request": {"method": "DELETE", "url": {"raw": "{{baseUrl}}/api/doctors/{{doctorId}}", "host": ["{{baseUrl}}"], "path": ["api", "doctors", "{{doctorId}}"]}}
     },
     {
-      "name": "28. Delete Patient",
+      "name": "32. Delete Patient",
       "request": {"method": "DELETE", "url": {"raw": "{{baseUrl}}/api/patients/{{patientId}}", "host": ["{{baseUrl}}"], "path": ["api", "patients", "{{patientId}}"]}}
     },
     {
-      "name": "29. Delete Specialization",
+      "name": "33. Delete Specialization",
       "request": {"method": "DELETE", "url": {"raw": "{{baseUrl}}/api/specializations/{{specializationId}}", "host": ["{{baseUrl}}"], "path": ["api", "specializations", "{{specializationId}}"]}}
     },
     {
-      "name": "30. Delete Office",
+      "name": "34. Delete Office",
       "request": {"method": "DELETE", "url": {"raw": "{{baseUrl}}/api/offices/{{officeId}}", "host": ["{{baseUrl}}"], "path": ["api", "offices", "{{officeId}}"]}}
     }
   ]

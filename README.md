@@ -205,6 +205,7 @@ All API routes are under `/api`.
 | POST | `/api/patients` | Create a patient |
 | GET | `/api/patients` | Get all patients |
 | GET | `/api/patients/{id}` | Get patient by id |
+| GET | `/api/patients/last-name/{lastName}` | Find patients by last name, case-insensitive and first-name sorted |
 | PUT | `/api/patients/{id}` | Update patient |
 | DELETE | `/api/patients/{id}` | Delete patient |
 
@@ -235,6 +236,8 @@ All API routes are under `/api`.
 | POST | `/api/appointments` | Create an appointment |
 | GET | `/api/appointments` | Get all appointments |
 | GET | `/api/appointments/{id}` | Get appointment by id |
+| GET | `/api/appointments/status/{status}` | Get appointments with an enum status, earliest date first |
+| GET | `/api/appointments/date-range?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` | Get appointments in an inclusive date range, earliest first |
 | GET | `/api/appointments/doctor/{doctorId}/pending` | Get a doctor's PENDING appointments, ordered by date ascending |
 | GET | `/api/appointments/past-pending` | Get past PENDING appointments with patient name, doctor name, and date |
 | GET | `/api/appointments/counts-by-doctor` | Get appointment counts for all doctors, busiest first |
@@ -250,6 +253,13 @@ All API routes are under `/api`.
 | POST | `/api/doctor-specializations` | Link a doctor to a specialization |
 | GET | `/api/doctor-specializations` | Get all doctor-specialization links |
 | DELETE | `/api/doctor-specializations/{doctorId}/{specializationId}` | Remove a link |
+
+### Part A Query Rules
+
+- Patient last-name matching ignores letter case and sorts by first name ascending. New requests can supply `firstName` and `lastName`; legacy `fullName` requests remain accepted and use the final whitespace-separated word as the last name. Existing patient rows are backfilled at application startup.
+- Appointment statuses are `SCHEDULED`, `PENDING`, `COMPLETED`, and `CANCELLED`. Status input is case-insensitive; responses use uppercase enum names. Status queries sort by appointment date ascending.
+- The date-range endpoint parses ISO `yyyy-MM-dd` request parameters in the controller. Both the start and end dates are included; invalid or reversed ranges return HTTP 400.
+- A doctor cannot receive a second non-cancelled appointment on the same date. A cancelled appointment does not reserve the date. Conflicts return HTTP 409 with the message `Doctor is already booked on that date`.
 
 ## Request and Response Examples
 
@@ -288,7 +298,8 @@ Content-Type: application/json
 
 ```json
 {
-  "fullName": "Alice Johnson"
+  "firstName": "Alice",
+  "lastName": "Johnson"
 }
 ```
 
@@ -297,6 +308,8 @@ Response:
 ```json
 {
   "patientId": 1,
+  "firstName": "Alice",
+  "lastName": "Johnson",
   "fullName": "Alice Johnson",
   "appointments": []
 }
@@ -371,7 +384,7 @@ Content-Type: application/json
   "doctorId": 1,
   "date": "2026-09-20",
   "reason": "Regular checkup",
-  "status": "Scheduled"
+  "status": "SCHEDULED"
 }
 ```
 
@@ -390,7 +403,7 @@ Response:
   },
   "date": "2026-09-20",
   "reason": "Regular checkup",
-  "status": "Scheduled"
+  "status": "SCHEDULED"
 }
 ```
 
@@ -451,7 +464,7 @@ Example error response:
 - Missing required values
 - Referencing a non-existent doctor, patient, office, or specialization
 - Duplicate doctor-specialization link
-- Duplicate resource creation (same room number, same patient name, same appointment date + doctor + patient)
+- Duplicate resource creation (same room number, same patient name, or a doctor already booked on that date)
 
 ### Duplicate prevention rules
 
@@ -463,7 +476,7 @@ Examples:
 - a patient with the same full name cannot be created twice
 - a doctor cannot be created twice for the same office with the same full name
 - a specialization name cannot be duplicated
-- a patient/doctor/date combination cannot be duplicated for the same appointment
+- a doctor cannot have overlapping non-cancelled appointments on the same date; the API returns HTTP 409 with `Doctor is already booked on that date`
 
 ## Testing with Postman
 

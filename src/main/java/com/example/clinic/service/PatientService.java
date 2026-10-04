@@ -21,35 +21,51 @@ public class PatientService {
         return patientRepository.findAll();
     }
 
+    public List<Patient> getByLastName(String lastName) {
+        return patientRepository.findByLastNameIgnoreCaseOrderByFirstNameAsc(lastName);
+    }
+
     public Patient getById(Long id) {
         return patientRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found with id: " + id));
     }
 
     public Patient create(PatientRequest request) {
-        if (request == null || request.getFullName() == null || request.getFullName().isBlank()) {
-            throw new IllegalArgumentException("Patient full name is required.");
-        }
-
-        String fullName = request.getFullName().trim();
-        if (patientRepository.existsByFullName(fullName)) {
-            throw new IllegalArgumentException("Patient with full name '" + fullName + "' already exists.");
-        }
-
         Patient patient = new Patient();
-        patient.setFullName(fullName);
+        applyName(patient, request);
+        if (patientRepository.existsByFullName(patient.getFullName())) {
+            throw new IllegalArgumentException("Patient with full name '" + patient.getFullName() + "' already exists.");
+        }
+
         return patientRepository.save(patient);
     }
 
     public Patient update(Long id, PatientRequest request) {
         Patient patient = getById(id);
 
-        if (request == null || request.getFullName() == null || request.getFullName().isBlank()) {
-            throw new IllegalArgumentException("Patient full name is required.");
+        applyName(patient, request);
+        return patientRepository.save(patient);
+    }
+
+    private void applyName(Patient patient, PatientRequest request) {
+        if (request == null) {
+            throw new IllegalArgumentException("Patient name is required.");
         }
 
+        String firstName = request.getFirstName();
+        String lastName = request.getLastName();
+        if (firstName != null || lastName != null) {
+            if (firstName == null || firstName.isBlank() || lastName == null || lastName.isBlank()) {
+                throw new IllegalArgumentException("Both firstName and lastName are required.");
+            }
+            patient.setNameParts(firstName, lastName);
+            return;
+        }
+
+        if (request.getFullName() == null || request.getFullName().isBlank()) {
+            throw new IllegalArgumentException("Patient fullName or both firstName and lastName are required.");
+        }
         patient.setFullName(request.getFullName());
-        return patientRepository.save(patient);
     }
 
     public void delete(Long id) {

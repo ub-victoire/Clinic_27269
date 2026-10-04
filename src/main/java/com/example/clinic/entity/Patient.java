@@ -28,6 +28,12 @@ public class Patient {
     @Column(name = "full_name", nullable = false)
     private String fullName;
 
+    @Column(name = "first_name")
+    private String firstName;
+
+    @Column(name = "last_name")
+    private String lastName;
+
     @JsonIgnore
     @OneToMany(mappedBy = "patient")
     private List<Appointment> appointments = new ArrayList<>();
@@ -41,7 +47,7 @@ public class Patient {
     }
 
     public Patient(String fullName) {
-        this.fullName = fullName;
+        setFullName(fullName);
     }
 
     // ------------------------------------------------------------
@@ -61,7 +67,37 @@ public class Patient {
     }
 
     public void setFullName(String fullName) {
-        this.fullName = fullName;
+        this.fullName = fullName.trim().replaceAll("\\s+", " ");
+        int lastSpace = this.fullName.lastIndexOf(' ');
+        if (lastSpace < 0) {
+            this.firstName = this.fullName;
+            this.lastName = "";
+        } else {
+            this.firstName = this.fullName.substring(0, lastSpace);
+            this.lastName = this.fullName.substring(lastSpace + 1);
+        }
+    }
+
+    public String getFirstName() {
+        return firstName;
+    }
+
+    public void setFirstName(String firstName) {
+        this.firstName = firstName;
+    }
+
+    public String getLastName() {
+        return lastName;
+    }
+
+    public void setLastName(String lastName) {
+        this.lastName = lastName;
+    }
+
+    public void setNameParts(String firstName, String lastName) {
+        this.firstName = firstName.trim().replaceAll("\\s+", " ");
+        this.lastName = lastName.trim().replaceAll("\\s+", " ");
+        this.fullName = this.firstName + " " + this.lastName;
     }
 
     public List<Appointment> getAppointments() {

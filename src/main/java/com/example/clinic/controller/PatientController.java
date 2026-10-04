@@ -31,6 +31,11 @@ public class PatientController {
         return patientService.getAll();
     }
 
+    @GetMapping("/last-name/{lastName}")
+    public List<Patient> getByLastName(@PathVariable String lastName) {
+        return patientService.getByLastName(lastName);
+    }
+
     @GetMapping("/{id}")
     public Patient getById(@PathVariable Long id) {
         return patientService.getById(id);
