@@ -10,6 +10,7 @@ import com.example.clinic.entity.Patient;
 import com.example.clinic.entity.Specialization;
 import com.example.clinic.dto.PatientRequest;
 import com.example.clinic.dto.DoctorRequest;
+import com.example.clinic.controller.AppointmentController;
 import com.example.clinic.repository.AppointmentRepository;
 import com.example.clinic.repository.DoctorRepository;
 import com.example.clinic.repository.DoctorSpecializationRepository;
@@ -23,14 +24,18 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.http.ResponseEntity;
 
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest
 class ClinicApplicationTests {
@@ -365,6 +370,17 @@ class ClinicApplicationTests {
 		assertThat(appointmentCountForStatus(counts, AppointmentStatus.PENDING)).isEqualTo(pendingBefore + 2);
 		assertThat(appointmentCountForStatus(counts, AppointmentStatus.COMPLETED)).isEqualTo(completedBefore + 1);
 		assertThat(counts).noneMatch(row -> row[0] == null);
+	}
+
+	@Test
+	void returnsNoAppointmentsYetWhenNoBusiestOfficeExists() {
+		AppointmentService emptyService = mock(AppointmentService.class);
+		when(emptyService.getBusiestOffice()).thenReturn(Optional.empty());
+
+		ResponseEntity<?> response = new AppointmentController(emptyService).getBusiestOffice();
+
+		assertThat(response.getStatusCode().value()).isEqualTo(200);
+		assertThat(response.getBody()).isEqualTo("No appointments yet");
 	}
 
 	@Test

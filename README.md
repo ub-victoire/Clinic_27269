@@ -210,6 +210,7 @@ All API routes are under `/api`.
 | GET | `/api/patients` | Get all patients |
 | GET | `/api/patients/{id}` | Get patient by id |
 | GET | `/api/patients/last-name/{lastName}` | Find patients by last name, case-insensitive and first-name sorted |
+| GET | `/api/patients/frequent?minAppointments=N` | Get patients meeting the appointment-count threshold, most appointments first |
 | PUT | `/api/patients/{id}` | Update patient |
 | DELETE | `/api/patients/{id}` | Delete patient |
 
@@ -244,6 +245,8 @@ All API routes are under `/api`.
 | POST | `/api/appointments` | Create an appointment |
 | GET | `/api/appointments` | Get all appointments |
 | GET | `/api/appointments/{id}` | Get appointment by id |
+| GET | `/api/appointments/counts-by-status` | Get `[status, count]` rows for statuses with appointments |
+| GET | `/api/appointments/busiest-office` | Get the busiest office and its appointment count, or the empty-result message |
 | GET | `/api/appointments/status/{status}` | Get appointments with an enum status, earliest date first |
 | GET | `/api/appointments/date-range?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD` | Get appointments in an inclusive date range, earliest first |
 | GET | `/api/appointments/doctor/{doctorId}/pending` | Get a doctor's PENDING appointments, ordered by date ascending |
@@ -251,6 +254,7 @@ All API routes are under `/api`.
 | GET | `/api/appointments/counts-by-doctor` | Get appointment counts for all doctors, busiest first |
 | GET | `/api/appointments/specialization/{specializationId}` | Get appointments for doctors with the specified specialization |
 | GET | `/api/appointments/doctor/{doctorId}/page?page=1&size=10` | Get a doctor's appointments paginated by date ascending |
+| PATCH | `/api/appointments/doctor/{doctorId}/absence?date=YYYY-MM-DD` | Cancel that doctor's appointments on the date, except COMPLETED |
 | PUT | `/api/appointments/{id}` | Update appointment |
 | DELETE | `/api/appointments/{id}` | Delete appointment |
 
@@ -276,6 +280,13 @@ All API routes are under `/api`.
 - The unoffered-specialization query uses the empty `Specialization.doctors` collection. A specialization such as Neurology appears when no doctor is linked to it.
 - A doctor's patients are returned once each even when they have multiple appointments. An unknown doctor id returns HTTP 404 with `The doctor with that id does not exist`.
 - Direct doctor/specialization collections are read-only views of `doctor_specialization`; `DoctorSpecializationService` remains the writer. Existing PostgreSQL installations are migrated to allow a null `doctor.office_id`.
+
+### Part C Query Rules
+
+- Status counts return one `[AppointmentStatus, Long]` row per status present in the appointment table; statuses with no rows are omitted.
+- Frequent patients are returned as Patient entities when appointment count is at least `minAppointments`, ordered by count descending.
+- The busiest-office query returns one row ordered by appointment count descending. The current Office model has no separate name field, so the response contains `officeId`, `roomNumber`, and `appointmentCount`. With no appointments, it returns `No appointments yet`.
+- Marking a doctor absent runs one transactional JPQL bulk update for the doctor/date, leaves COMPLETED and already-CANCELLED appointments unchanged, and returns `<count> appointments cancelled`.
 
 ## Request and Response Examples
 
