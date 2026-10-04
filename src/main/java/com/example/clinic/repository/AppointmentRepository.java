@@ -1,0 +1,38 @@
+package com.example.clinic.repository;
+
+import com.example.clinic.entity.Appointment;
+import com.example.clinic.dto.DoctorAppointmentCountDto;
+import com.example.clinic.dto.PastPendingAppointmentDto;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
+import java.util.List;
+
+public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
+    List<Appointment> findByPatient_PatientId(Long id);
+    List<Appointment> findByDoctor_DoctorId(Long id);
+        Page<Appointment> findByDoctor_DoctorId(Long id, Pageable pageable);
+    List<Appointment> findByDoctor_DoctorIdAndStatusOrderByDateAsc(Long doctorId, String status);
+
+    @Query("SELECT new com.example.clinic.dto.PastPendingAppointmentDto(a.patient.fullName, a.doctor.fullName, a.date) " +
+            "FROM Appointment a " +
+            "WHERE a.status = 'PENDING' AND a.date < CURRENT_DATE " +
+            "ORDER BY a.date ASC")
+    List<PastPendingAppointmentDto> findPastPendingAppointments();
+
+    @Query("SELECT new com.example.clinic.dto.DoctorAppointmentCountDto(d.doctorId, d.fullName, COUNT(a)) " +
+            "FROM Doctor d LEFT JOIN d.appointments a " +
+            "GROUP BY d.doctorId, d.fullName " +
+            "ORDER BY COUNT(a) DESC, d.fullName ASC")
+    List<DoctorAppointmentCountDto> countAppointmentsByDoctor();
+
+    @Query("SELECT DISTINCT a FROM Appointment a " +
+            "JOIN a.doctor d " +
+            "JOIN DoctorSpecialization ds ON ds.doctor = d " +
+            "JOIN ds.specialization s " +
+            "WHERE s.specializationId = :specializationId")
+    List<Appointment> findAppointmentsBySpecializationId(@Param("specializationId") Long specializationId);
+}

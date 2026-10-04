@@ -1,0 +1,276 @@
+{
+  "info": {
+    "name": "Clinic Management API - Full Lifecycle",
+    "description": "Create, read, update, and delete all records with automatic ID reuse across the full clinic lifecycle.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "officeId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "patientId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "doctorId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "specializationId",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "appointmentId",
+      "value": "1",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Create Office",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\n  \"roomNumber\": \"Room 101\"\n}"},
+        "url": {"raw": "{{baseUrl}}/api/offices", "host": ["{{baseUrl}}"], "path": ["api", "offices"]}
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 201) {",
+              "  const json = pm.response.json();",
+              "  if (json.officeId) pm.collectionVariables.set('officeId', String(json.officeId));",
+              "}",
+              ""
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Create Patient",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\n  \"fullName\": \"John Doe\"\n}"},
+        "url": {"raw": "{{baseUrl}}/api/patients", "host": ["{{baseUrl}}"], "path": ["api", "patients"]}
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 201) {",
+              "  const json = pm.response.json();",
+              "  if (json.patientId) pm.collectionVariables.set('patientId', String(json.patientId));",
+              "}",
+              ""
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Create Doctor",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\n  \"fullName\": \"Dr. Smith\",\n  \"officeId\": {{officeId}}\n}"},
+        "url": {"raw": "{{baseUrl}}/api/doctors", "host": ["{{baseUrl}}"], "path": ["api", "doctors"]}
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 201) {",
+              "  const json = pm.response.json();",
+              "  if (json.doctorId) pm.collectionVariables.set('doctorId', String(json.doctorId));",
+              "}",
+              ""
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Create Specialization",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\n  \"name\": \"Cardiology\"\n}"},
+        "url": {"raw": "{{baseUrl}}/api/specializations", "host": ["{{baseUrl}}"], "path": ["api", "specializations"]}
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 201) {",
+              "  const json = pm.response.json();",
+              "  if (json.specializationId) pm.collectionVariables.set('specializationId', String(json.specializationId));",
+              "}",
+              ""
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Create Appointment",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\n  \"patientId\": {{patientId}},\n  \"doctorId\": {{doctorId}},\n  \"date\": \"2026-09-20\",\n  \"reason\": \"Regular checkup\",\n  \"status\": \"PENDING\"\n}"},
+        "url": {"raw": "{{baseUrl}}/api/appointments", "host": ["{{baseUrl}}"], "path": ["api", "appointments"]}
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "if (pm.response.code === 201) {",
+              "  const json = pm.response.json();",
+              "  if (json.appointmentId) pm.collectionVariables.set('appointmentId', String(json.appointmentId));",
+              "}",
+              ""
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Create Doctor Specialization",
+      "request": {
+        "method": "POST",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\n  \"doctorId\": {{doctorId}},\n  \"specializationId\": {{specializationId}}\n}"},
+        "url": {"raw": "{{baseUrl}}/api/doctor-specializations", "host": ["{{baseUrl}}"], "path": ["api", "doctor-specializations"]}
+      }
+    },
+    {
+      "name": "7. Get Patient by Id",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/patients/{{patientId}}", "host": ["{{baseUrl}}"], "path": ["api", "patients", "{{patientId}}"]}}
+    },
+    {
+      "name": "8. Get Doctor by Id",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/doctors/{{doctorId}}", "host": ["{{baseUrl}}"], "path": ["api", "doctors", "{{doctorId}}"]}}
+    },
+    {
+      "name": "9. Get Appointment by Id",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/appointments/{{appointmentId}}", "host": ["{{baseUrl}}"], "path": ["api", "appointments", "{{appointmentId}}"]}}
+    },
+    {
+      "name": "10. Get Office by Id",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/offices/{{officeId}}", "host": ["{{baseUrl}}"], "path": ["api", "offices", "{{officeId}}"]}}
+    },
+    {
+      "name": "11. Get Specialization by Id",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/specializations/{{specializationId}}", "host": ["{{baseUrl}}"], "path": ["api", "specializations", "{{specializationId}}"]}}
+    },
+    {
+      "name": "12. Get Doctor Specializations",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/doctor-specializations", "host": ["{{baseUrl}}"], "path": ["api", "doctor-specializations"]}}
+    },
+    {
+      "name": "13. Get Pending Appointments by Doctor",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/appointments/doctor/{{doctorId}}/pending", "host": ["{{baseUrl}}"], "path": ["api", "appointments", "doctor", "{{doctorId}}", "pending"]}}
+    },
+    {
+      "name": "14. Get Past Pending Appointments",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/appointments/past-pending", "host": ["{{baseUrl}}"], "path": ["api", "appointments", "past-pending"]}}
+    },
+    {
+      "name": "15. Get Appointment Counts by Doctor",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/appointments/counts-by-doctor", "host": ["{{baseUrl}}"], "path": ["api", "appointments", "counts-by-doctor"]}}
+    },
+    {
+      "name": "16. Get Appointments by Specialization",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/appointments/specialization/{{specializationId}}", "host": ["{{baseUrl}}"], "path": ["api", "appointments", "specialization", "{{specializationId}}"]}}
+    },
+    {
+      "name": "17. Get Doctor Appointments Page 1",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/appointments/doctor/{{doctorId}}/page?page=1&size=10", "host": ["{{baseUrl}}"], "path": ["api", "appointments", "doctor", "{{doctorId}}", "page"], "query": [{"key": "page", "value": "1"}, {"key": "size", "value": "10"}]}}
+    },
+    {
+      "name": "18. Get All Offices",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/offices", "host": ["{{baseUrl}}"], "path": ["api", "offices"]}}
+    },
+    {
+      "name": "19. Get All Patients",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/patients", "host": ["{{baseUrl}}"], "path": ["api", "patients"]}}
+    },
+    {
+      "name": "20. Get All Doctors",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/doctors", "host": ["{{baseUrl}}"], "path": ["api", "doctors"]}}
+    },
+    {
+      "name": "21. Get All Specializations",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/specializations", "host": ["{{baseUrl}}"], "path": ["api", "specializations"]}}
+    },
+    {
+      "name": "22. Get All Appointments",
+      "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/api/appointments", "host": ["{{baseUrl}}"], "path": ["api", "appointments"]}}
+    },
+    {
+      "name": "23. Update Patient",
+      "request": {
+        "method": "PUT",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\n  \"fullName\": \"John Updated\"\n}"},
+        "url": {"raw": "{{baseUrl}}/api/patients/{{patientId}}", "host": ["{{baseUrl}}"], "path": ["api", "patients", "{{patientId}}"]}
+      }
+    },
+    {
+      "name": "24. Update Appointment",
+      "request": {
+        "method": "PUT",
+        "header": [{"key": "Content-Type", "value": "application/json"}],
+        "body": {"mode": "raw", "raw": "{\n  \"patientId\": {{patientId}},\n  \"doctorId\": {{doctorId}},\n  \"date\": \"2026-09-20\",\n  \"reason\": \"Regular checkup updated\",\n  \"status\": \"COMPLETED\"\n}"},
+        "url": {"raw": "{{baseUrl}}/api/appointments/{{appointmentId}}", "host": ["{{baseUrl}}"], "path": ["api", "appointments", "{{appointmentId}}"]}
+      }
+    },
+    {
+      "name": "25. Delete Doctor Specialization",
+      "request": {"method": "DELETE", "url": {"raw": "{{baseUrl}}/api/doctor-specializations/{{doctorId}}/{{specializationId}}", "host": ["{{baseUrl}}"], "path": ["api", "doctor-specializations", "{{doctorId}}", "{{specializationId}}"]}}
+    },
+    {
+      "name": "26. Delete Appointment",
+      "request": {"method": "DELETE", "url": {"raw": "{{baseUrl}}/api/appointments/{{appointmentId}}", "host": ["{{baseUrl}}"], "path": ["api", "appointments", "{{appointmentId}}"]}}
+    },
+    {
+      "name": "27. Delete Doctor",
+      "request": {"method": "DELETE", "url": {"raw": "{{baseUrl}}/api/doctors/{{doctorId}}", "host": ["{{baseUrl}}"], "path": ["api", "doctors", "{{doctorId}}"]}}
+    },
+    {
+      "name": "28. Delete Patient",
+      "request": {"method": "DELETE", "url": {"raw": "{{baseUrl}}/api/patients/{{patientId}}", "host": ["{{baseUrl}}"], "path": ["api", "patients", "{{patientId}}"]}}
+    },
+    {
+      "name": "29. Delete Specialization",
+      "request": {"method": "DELETE", "url": {"raw": "{{baseUrl}}/api/specializations/{{specializationId}}", "host": ["{{baseUrl}}"], "path": ["api", "specializations", "{{specializationId}}"]}}
+    },
+    {
+      "name": "30. Delete Office",
+      "request": {"method": "DELETE", "url": {"raw": "{{baseUrl}}/api/offices/{{officeId}}", "host": ["{{baseUrl}}"], "path": ["api", "offices", "{{officeId}}"]}}
+    }
+  ]
+}
