@@ -1,4 +1,4 @@
-# Clinic Management REST API
+****# Clinic Management REST API
 
 A beginner-friendly Spring Boot application for managing patients, doctors, offices, specializations, and appointments in a clinic.
 
