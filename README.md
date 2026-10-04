@@ -33,7 +33,7 @@ The app models a small clinic system with six main tables:
 
 ### Core relationships
 
-- One doctor has exactly one office.
+- A doctor may have zero or one office; `officeId` is optional when creating or updating a doctor.
 - One patient can have many appointments.
 - One doctor can have many appointments.
 - One doctor can have many specializations.
@@ -157,12 +157,16 @@ The application uses these tables and relationships:
 
 - `doctor_id` (PK)
 - `full_name`
-- `office_id` (FK to `office.office_id`)
+- `first_name`
+- `last_name`
+- `office_id` (nullable FK to `office.office_id`)
 
 ### 3) Patient
 
 - `patient_id` (PK)
 - `full_name`
+- `first_name`
+- `last_name`
 
 ### 4) Specialization
 
@@ -215,7 +219,10 @@ All API routes are under `/api`.
 | --- | --- | --- |
 | POST | `/api/doctors` | Create a doctor |
 | GET | `/api/doctors` | Get all doctors |
+| GET | `/api/doctors/specialization/{specializationName}` | Get doctors holding a specialization, case-insensitive |
+| GET | `/api/doctors/without-office` | Get doctors without an office, sorted by last name |
 | GET | `/api/doctors/{id}` | Get doctor by id |
+| GET | `/api/doctors/{id}/patients` | Get distinct patients who have appointments with the doctor |
 | PUT | `/api/doctors/{id}` | Update doctor |
 | DELETE | `/api/doctors/{id}` | Delete doctor |
 
@@ -225,6 +232,7 @@ All API routes are under `/api`.
 | --- | --- | --- |
 | POST | `/api/specializations` | Create a specialization |
 | GET | `/api/specializations` | Get all specializations |
+| GET | `/api/specializations/unoffered` | Get specializations held by no doctors |
 | GET | `/api/specializations/{id}` | Get specialization by id |
 | PUT | `/api/specializations/{id}` | Update specialization |
 | DELETE | `/api/specializations/{id}` | Delete specialization |
@@ -260,6 +268,14 @@ All API routes are under `/api`.
 - Appointment statuses are `SCHEDULED`, `PENDING`, `COMPLETED`, and `CANCELLED`. Status input is case-insensitive; responses use uppercase enum names. Status queries sort by appointment date ascending.
 - The date-range endpoint parses ISO `yyyy-MM-dd` request parameters in the controller. Both the start and end dates are included; invalid or reversed ranges return HTTP 400.
 - A doctor cannot receive a second non-cancelled appointment on the same date. A cancelled appointment does not reserve the date. Conflicts return HTTP 409 with the message `Doctor is already booked on that date`.
+
+### Part B Query Rules
+
+- Doctor/specialization matching joins the doctor's specialization collection and ignores letter case.
+- Doctors without an office are ordered by persisted last name. Legacy `fullName` values are split at the final whitespace to backfill first and last names; explicit `firstName` and `lastName` inputs are also supported.
+- The unoffered-specialization query uses the empty `Specialization.doctors` collection. A specialization such as Neurology appears when no doctor is linked to it.
+- A doctor's patients are returned once each even when they have multiple appointments. An unknown doctor id returns HTTP 404 with `The doctor with that id does not exist`.
+- Direct doctor/specialization collections are read-only views of `doctor_specialization`; `DoctorSpecializationService` remains the writer. Existing PostgreSQL installations are migrated to allow a null `doctor.office_id`.
 
 ## Request and Response Examples
 
@@ -326,7 +342,8 @@ Content-Type: application/json
 
 ```json
 {
-  "fullName": "Dr. Smith",
+  "firstName": "Dr.",
+  "lastName": "Smith",
   "officeId": 1
 }
 ```
@@ -337,6 +354,8 @@ Response:
 {
   "doctorId": 1,
   "fullName": "Dr. Smith",
+  "firstName": "Dr.",
+  "lastName": "Smith",
   "office": {
     "officeId": 1,
     "roomNumber": "Room 101"
@@ -475,6 +494,7 @@ Examples:
 - a room number cannot be created twice
 - a patient with the same full name cannot be created twice
 - a doctor cannot be created twice for the same office with the same full name
+- a doctor may be created without an office
 - a specialization name cannot be duplicated
 - a doctor cannot have overlapping non-cancelled appointments on the same date; the API returns HTTP 409 with `Doctor is already booked on that date`
 

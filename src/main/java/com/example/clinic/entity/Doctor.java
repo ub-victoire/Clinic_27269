@@ -20,7 +20,7 @@ import java.util.List;
  * Represents a doctor in the clinic.
  * Maps to the DOCTOR table from the ER diagram.
  *
- * A Doctor has exactly one Office.
+ * A Doctor may have zero or one Office.
  * The foreign key office_id lives in this (Doctor) table.
  */
 @Entity
@@ -49,12 +49,12 @@ public class Doctor {
     @OneToMany(mappedBy = "doctor")
     private List<Appointment> appointments = new ArrayList<>();
 
-        @JsonIgnore
-        @ManyToMany
-        @JoinTable(name = "doctor_specialization",
+    @JsonIgnore
+    @ManyToMany
+    @JoinTable(name = "doctor_specialization",
             joinColumns = @JoinColumn(name = "doctor_id", insertable = false, updatable = false),
             inverseJoinColumns = @JoinColumn(name = "specialization_id", insertable = false, updatable = false))
-        private List<Specialization> specializations = new ArrayList<>();
+    private List<Specialization> specializations = new ArrayList<>();
 
     // ------------------------------------------------------------
     // Constructors
