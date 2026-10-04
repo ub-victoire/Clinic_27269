@@ -1,6 +1,7 @@
 package com.example.clinic.service;
 
 import com.example.clinic.dto.AppointmentRequest;
+import com.example.clinic.dto.BusiestOfficeDto;
 import com.example.clinic.dto.DoctorAppointmentCountDto;
 import com.example.clinic.dto.PastPendingAppointmentDto;
 import com.example.clinic.entity.Appointment;
@@ -12,12 +13,14 @@ import com.example.clinic.repository.AppointmentRepository;
 import com.example.clinic.repository.DoctorRepository;
 import com.example.clinic.repository.PatientRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class AppointmentService {
@@ -56,6 +59,21 @@ public class AppointmentService {
 
     public List<DoctorAppointmentCountDto> getAppointmentCountsByDoctor() {
         return appointmentRepository.countAppointmentsByDoctor();
+    }
+
+    public List<Object[]> getAppointmentCountsByStatus() {
+        return appointmentRepository.countAppointmentsPerStatus();
+    }
+
+    public Optional<BusiestOfficeDto> getBusiestOffice() {
+        return appointmentRepository.findBusiestOffices(PageRequest.of(0, 1)).stream().findFirst();
+    }
+
+    @Transactional
+    public String cancelAppointmentsForDoctorOnDate(Long doctorId, LocalDate date) {
+        int cancelledCount = appointmentRepository.cancelAppointmentsForDoctorOnDate(
+                doctorId, date, AppointmentStatus.COMPLETED, AppointmentStatus.CANCELLED);
+        return cancelledCount + " appointments cancelled";
     }
 
     public List<Appointment> getAppointmentsBySpecialization(Long specializationId) {

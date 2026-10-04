@@ -26,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -343,6 +344,113 @@ class ClinicApplicationTests {
 
 		assertThat(patients).extracting(Patient::getPatientId)
 				.containsExactlyInAnyOrder(firstPatient.getPatientId(), secondPatient.getPatientId());
+	}
+
+	@Test
+	@Transactional
+	void countsAppointmentsPerStatusAndOmitsStatusesWithNoRows() {
+		String suffix = UUID.randomUUID().toString();
+		Office office = officeRepository.saveAndFlush(new Office("C1-ROOM-" + suffix));
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("C1-DOCTOR-" + suffix, office));
+		Patient patient = patientRepository.saveAndFlush(new Patient("C1-PATIENT-" + suffix));
+		long pendingBefore = appointmentCountForStatus(AppointmentStatus.PENDING);
+		long completedBefore = appointmentCountForStatus(AppointmentStatus.COMPLETED);
+
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, LocalDate.of(2037, 1, 1), "Pending one", AppointmentStatus.PENDING));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, LocalDate.of(2037, 1, 2), "Pending two", AppointmentStatus.PENDING));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, LocalDate.of(2037, 1, 3), "Completed", AppointmentStatus.COMPLETED));
+
+		var counts = appointmentRepository.countAppointmentsPerStatus();
+
+		assertThat(appointmentCountForStatus(counts, AppointmentStatus.PENDING)).isEqualTo(pendingBefore + 2);
+		assertThat(appointmentCountForStatus(counts, AppointmentStatus.COMPLETED)).isEqualTo(completedBefore + 1);
+		assertThat(counts).noneMatch(row -> row[0] == null);
+	}
+
+	@Test
+	@Transactional
+	void findsFrequentPatientsByMinimumCountMostAppointmentsFirst() {
+		String suffix = UUID.randomUUID().toString();
+		Office office = officeRepository.saveAndFlush(new Office("C2-ROOM-" + suffix));
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("C2-DOCTOR-" + suffix, office));
+		Patient frequentPatient = patientRepository.saveAndFlush(new Patient("C2-FREQUENT-" + suffix));
+		Patient regularPatient = patientRepository.saveAndFlush(new Patient("C2-REGULAR-" + suffix));
+		Patient infrequentPatient = patientRepository.saveAndFlush(new Patient("C2-INFREQUENT-" + suffix));
+		LocalDate date = LocalDate.of(2037, 2, 1);
+		for (int day = 0; day < 3; day++) {
+			appointmentRepository.saveAndFlush(new Appointment(frequentPatient, doctor, date.plusDays(day), "Frequent " + day, AppointmentStatus.COMPLETED));
+		}
+		for (int day = 3; day < 5; day++) {
+			appointmentRepository.saveAndFlush(new Appointment(regularPatient, doctor, date.plusDays(day), "Regular " + day, AppointmentStatus.SCHEDULED));
+		}
+		appointmentRepository.saveAndFlush(new Appointment(infrequentPatient, doctor, date.plusDays(5), "Infrequent", AppointmentStatus.PENDING));
+
+		var frequent = patientRepository.findFrequentPatients(2).stream()
+				.filter(patient -> List.of(frequentPatient.getPatientId(), regularPatient.getPatientId(), infrequentPatient.getPatientId())
+						.contains(patient.getPatientId()))
+				.toList();
+
+		assertThat(frequent).extracting(Patient::getPatientId)
+				.containsExactly(frequentPatient.getPatientId(), regularPatient.getPatientId());
+	}
+
+	@Test
+	@Transactional
+	void findsTopOfficeByAppointmentCount() {
+		String suffix = UUID.randomUUID().toString();
+		Office busiestOffice = officeRepository.saveAndFlush(new Office("C3-ROOM-BUSIEST-" + suffix));
+		Office otherOffice = officeRepository.saveAndFlush(new Office("C3-ROOM-OTHER-" + suffix));
+		Doctor busiestDoctor = doctorRepository.saveAndFlush(new Doctor("C3-DOCTOR-BUSIEST-" + suffix, busiestOffice));
+		Doctor otherDoctor = doctorRepository.saveAndFlush(new Doctor("C3-DOCTOR-OTHER-" + suffix, otherOffice));
+		Patient patient = patientRepository.saveAndFlush(new Patient("C3-PATIENT-" + suffix));
+		LocalDate date = LocalDate.of(2037, 3, 1);
+		for (int day = 0; day < 3; day++) {
+			appointmentRepository.saveAndFlush(new Appointment(patient, busiestDoctor, date.plusDays(day), "Busiest " + day, AppointmentStatus.SCHEDULED));
+		}
+		appointmentRepository.saveAndFlush(new Appointment(patient, otherDoctor, date, "Other office", AppointmentStatus.PENDING));
+
+		var busiest = appointmentService.getBusiestOffice().orElseThrow();
+
+		assertThat(busiest.getOfficeId()).isEqualTo(busiestOffice.getOfficeId());
+		assertThat(busiest.getRoomNumber()).isEqualTo(busiestOffice.getRoomNumber());
+		assertThat(busiest.getAppointmentCount()).isEqualTo(3L);
+	}
+
+	@Test
+	@Transactional
+	void cancelsDoctorAppointmentsOnDateExceptCompletedOrAlreadyCancelled() {
+		String suffix = UUID.randomUUID().toString();
+		Office office = officeRepository.saveAndFlush(new Office("C4-ROOM-" + suffix));
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("C4-DOCTOR-" + suffix, office));
+		Patient patient = patientRepository.saveAndFlush(new Patient("C4-PATIENT-" + suffix));
+		LocalDate date = LocalDate.of(2037, 4, 1);
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, date, "Pending", AppointmentStatus.PENDING));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, date, "Scheduled", AppointmentStatus.SCHEDULED));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, date, "Completed", AppointmentStatus.COMPLETED));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, date, "Cancelled", AppointmentStatus.CANCELLED));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, date.plusDays(1), "Other date", AppointmentStatus.PENDING));
+
+		String message = appointmentService.cancelAppointmentsForDoctorOnDate(doctor.getDoctorId(), date);
+		var appointments = appointmentRepository.findByDoctor_DoctorId(doctor.getDoctorId());
+
+		assertThat(message).isEqualTo("2 appointments cancelled");
+		assertThat(appointments).filteredOn(appointment -> appointment.getDate().equals(date))
+				.extracting(Appointment::getStatus)
+				.containsOnly(AppointmentStatus.CANCELLED, AppointmentStatus.COMPLETED);
+		assertThat(appointments).filteredOn(appointment -> appointment.getDate().equals(date.plusDays(1)))
+				.extracting(Appointment::getStatus).containsExactly(AppointmentStatus.PENDING);
+	}
+
+	private long appointmentCountForStatus(AppointmentStatus status) {
+		return appointmentCountForStatus(appointmentRepository.countAppointmentsPerStatus(), status);
+	}
+
+	private long appointmentCountForStatus(List<Object[]> counts, AppointmentStatus status) {
+		return counts.stream()
+				.filter(row -> row[0] == status)
+				.mapToLong(row -> ((Number) row[1]).longValue())
+				.findFirst()
+				.orElse(0L);
 	}
 
 }

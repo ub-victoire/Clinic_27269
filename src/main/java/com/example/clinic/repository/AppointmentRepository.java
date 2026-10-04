@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Modifying;
 import java.time.LocalDate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -34,6 +35,15 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                     "GROUP BY o.officeId, o.roomNumber " +
                     "ORDER BY COUNT(a) DESC, o.officeId ASC")
             List<BusiestOfficeDto> findBusiestOffices(Pageable pageable);
+
+            @Modifying(clearAutomatically = true, flushAutomatically = true)
+            @Query("UPDATE Appointment a SET a.status = :cancelledStatus " +
+                    "WHERE a.doctor.doctorId = :doctorId AND a.date = :date " +
+                    "AND (a.status IS NULL OR (a.status <> :completedStatus AND a.status <> :cancelledStatus))")
+            int cancelAppointmentsForDoctorOnDate(@Param("doctorId") Long doctorId,
+                                                  @Param("date") LocalDate date,
+                                                  @Param("completedStatus") AppointmentStatus completedStatus,
+                                                  @Param("cancelledStatus") AppointmentStatus cancelledStatus);
 
     @Query("SELECT new com.example.clinic.dto.PastPendingAppointmentDto(a.patient.fullName, a.doctor.fullName, a.date) " +
             "FROM Appointment a " +

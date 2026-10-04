@@ -1,6 +1,7 @@
 package com.example.clinic.controller;
 
 import com.example.clinic.dto.AppointmentRequest;
+import com.example.clinic.dto.BusiestOfficeDto;
 import com.example.clinic.dto.DoctorAppointmentCountDto;
 import com.example.clinic.dto.PastPendingAppointmentDto;
 import com.example.clinic.entity.Appointment;
@@ -35,6 +36,24 @@ public class AppointmentController {
     @GetMapping
     public List<Appointment> getAll() {
         return appointmentService.getAll();
+    }
+
+    @GetMapping("/counts-by-status")
+    public List<Object[]> getAppointmentCountsByStatus() {
+        return appointmentService.getAppointmentCountsByStatus();
+    }
+
+    @GetMapping("/busiest-office")
+    public ResponseEntity<?> getBusiestOffice() {
+        return appointmentService.getBusiestOffice()
+                .<ResponseEntity<?>>map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.ok("No appointments yet"));
+    }
+
+    @PatchMapping("/doctor/{doctorId}/absence")
+    public String cancelAppointmentsForDoctorOnDate(@PathVariable Long doctorId,
+                                                     @RequestParam LocalDate date) {
+        return appointmentService.cancelAppointmentsForDoctorOnDate(doctorId, date);
     }
 
     @GetMapping("/status/{status}")

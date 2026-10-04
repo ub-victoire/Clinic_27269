@@ -36,6 +36,11 @@ public class PatientController {
         return patientService.getByLastName(lastName);
     }
 
+    @GetMapping("/frequent")
+    public List<Patient> getFrequent(@RequestParam long minAppointments) {
+        return patientService.getFrequent(minAppointments);
+    }
+
     @GetMapping("/{id}")
     public Patient getById(@PathVariable Long id) {
         return patientService.getById(id);
