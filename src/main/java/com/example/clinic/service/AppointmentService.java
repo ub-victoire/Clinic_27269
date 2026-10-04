@@ -16,7 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
+import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -76,20 +76,19 @@ public class AppointmentService {
         return cancelledCount + " appointments cancelled";
     }
 
+    @Transactional
+    public String deleteOldCancellations(LocalDate beforeDate) {
+        int deletedCount = appointmentRepository.deleteCancelledAppointmentsBefore(
+                AppointmentStatus.CANCELLED, beforeDate);
+        return deletedCount + " appointments deleted";
+    }
+
     public List<Appointment> getAppointmentsBySpecialization(Long specializationId) {
         return appointmentRepository.findAppointmentsBySpecializationId(specializationId);
     }
 
-    public Page<Appointment> getAppointmentsByDoctorPage(Long doctorId, int page, int size) {
-        if (page < 1) {
-            throw new IllegalArgumentException("Page must be 1 or greater.");
-        }
-        if (size < 1) {
-            throw new IllegalArgumentException("Page size must be 1 or greater.");
-        }
-
-        PageRequest pageRequest = PageRequest.of(page - 1, size, Sort.by(Sort.Direction.ASC, "date"));
-        return appointmentRepository.findByDoctor_DoctorId(doctorId, pageRequest);
+    public Page<Appointment> getAppointmentsByDoctorPage(Long doctorId, Pageable pageable) {
+        return appointmentRepository.findByDoctor_DoctorId(doctorId, pageable);
     }
 
     public Appointment getById(Long id) {

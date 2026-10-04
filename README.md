@@ -255,6 +255,7 @@ All API routes are under `/api`.
 | GET | `/api/appointments/specialization/{specializationId}` | Get appointments for doctors with the specified specialization |
 | GET | `/api/appointments/doctor/{doctorId}/page?page=1&size=10` | Get a doctor's appointments paginated by date ascending |
 | PATCH | `/api/appointments/doctor/{doctorId}/absence?date=YYYY-MM-DD` | Cancel that doctor's appointments on the date, except COMPLETED |
+| DELETE | `/api/appointments/cancelled/before?beforeDate=YYYY-MM-DD` | Delete cancelled appointments strictly before the date and return the deleted count |
 | PUT | `/api/appointments/{id}` | Update appointment |
 | DELETE | `/api/appointments/{id}` | Delete appointment |
 
@@ -287,6 +288,11 @@ All API routes are under `/api`.
 - Frequent patients are returned as Patient entities when appointment count is at least `minAppointments`, ordered by count descending.
 - The busiest-office query returns one row ordered by appointment count descending. The current Office model has no separate name field, so the response contains `officeId`, `roomNumber`, and `appointmentCount`. With no appointments, it returns `No appointments yet`.
 - Marking a doctor absent runs one transactional JPQL bulk update for the doctor/date, leaves COMPLETED and already-CANCELLED appointments unchanged, and returns `<count> appointments cancelled`.
+
+### Part D Query Rules
+
+- Doctor appointments are returned as `Page<Appointment>`. The controller builds the `Pageable` from the doctor id, one-based page number, and page size; the JSON page response includes `totalPages` and `totalElements`.
+- Old-cancellation cleanup runs one transactional JPQL bulk DELETE for CANCELLED appointments with a date strictly before `beforeDate`. It returns `<count> appointments deleted` using the affected-row count.
 
 ## Request and Response Examples
 

@@ -22,8 +22,10 @@ import com.example.clinic.service.AppointmentService;
 import com.example.clinic.service.DoctorService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.ResponseEntity;
 
 import java.time.LocalDate;
@@ -35,8 +37,12 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 class ClinicApplicationTests {
 
 	@Autowired
@@ -62,6 +68,9 @@ class ClinicApplicationTests {
 
 	@Autowired
 	private PatientService patientService;
+
+	@Autowired
+	private MockMvc mockMvc;
 
 	@Autowired
 	private SpecializationRepository specializationRepository;
@@ -245,7 +254,7 @@ class ClinicApplicationTests {
 
 	@Test
 	@Transactional
-	void pagesDoctorsAppointmentsByDateWithTenPerPage() {
+	void pagesDoctorsAppointmentsByDateWithTenPerPage() throws Exception {
 		String suffix = UUID.randomUUID().toString();
 		Office office = officeRepository.saveAndFlush(new Office("PAGE-ROOM-" + suffix));
 		Office otherOffice = officeRepository.saveAndFlush(new Office("PAGE-ROOM-OTHER-" + suffix));
@@ -261,8 +270,9 @@ class ClinicApplicationTests {
 		appointmentRepository.saveAndFlush(new Appointment(
 				patient, otherDoctor, firstDate.minusDays(1), "Other doctor", AppointmentStatus.PENDING));
 
-		var firstPage = appointmentService.getAppointmentsByDoctorPage(doctor.getDoctorId(), 1, 10);
-		var secondPage = appointmentService.getAppointmentsByDoctorPage(doctor.getDoctorId(), 2, 10);
+		AppointmentController controller = new AppointmentController(appointmentService);
+		var firstPage = controller.getAppointmentsByDoctorPage(doctor.getDoctorId(), 1, 10);
+		var secondPage = controller.getAppointmentsByDoctorPage(doctor.getDoctorId(), 2, 10);
 
 		assertThat(firstPage.getTotalElements()).isEqualTo(12);
 		assertThat(firstPage.getTotalPages()).isEqualTo(2);
@@ -271,6 +281,12 @@ class ClinicApplicationTests {
 		assertThat(firstPage.getContent().getLast().getDate()).isEqualTo(firstDate.plusDays(9));
 		assertThat(secondPage.getContent()).extracting(Appointment::getDate)
 				.containsExactly(firstDate.plusDays(10), firstDate.plusDays(11));
+		mockMvc.perform(get("/api/appointments/doctor/{doctorId}/page", doctor.getDoctorId())
+					.param("page", "1")
+					.param("size", "10"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalPages").value(2))
+				.andExpect(jsonPath("$.totalElements").value(12));
 	}
 
 	@Test
@@ -454,6 +470,29 @@ class ClinicApplicationTests {
 				.containsOnly(AppointmentStatus.CANCELLED, AppointmentStatus.COMPLETED);
 		assertThat(appointments).filteredOn(appointment -> appointment.getDate().equals(date.plusDays(1)))
 				.extracting(Appointment::getStatus).containsExactly(AppointmentStatus.PENDING);
+	}
+
+	@Test
+	@Transactional
+	void deletesOnlyCancelledAppointmentsBeforeDateAndReturnsCount() {
+		String suffix = UUID.randomUUID().toString();
+		Office office = officeRepository.saveAndFlush(new Office("D2-ROOM-" + suffix));
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("D2-DOCTOR-" + suffix, office));
+		Patient patient = patientRepository.saveAndFlush(new Patient("D2-PATIENT-" + suffix));
+		LocalDate cutoffDate = LocalDate.of(2038, 5, 10);
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, cutoffDate.minusDays(2), "Old cancelled one", AppointmentStatus.CANCELLED));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, cutoffDate.minusDays(1), "Old cancelled two", AppointmentStatus.CANCELLED));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, cutoffDate.minusDays(3), "Old completed", AppointmentStatus.COMPLETED));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, cutoffDate, "On cutoff", AppointmentStatus.CANCELLED));
+		appointmentRepository.saveAndFlush(new Appointment(patient, doctor, cutoffDate.plusDays(1), "After cutoff", AppointmentStatus.CANCELLED));
+		long expectedDeleteCount = appointmentRepository.countByStatusAndDateBefore(AppointmentStatus.CANCELLED, cutoffDate);
+
+		String result = appointmentService.deleteOldCancellations(cutoffDate);
+		var remaining = appointmentRepository.findByDoctor_DoctorId(doctor.getDoctorId());
+
+		assertThat(result).isEqualTo(expectedDeleteCount + " appointments deleted");
+		assertThat(remaining).extracting(Appointment::getReason)
+				.containsExactlyInAnyOrder("Old completed", "On cutoff", "After cutoff");
 	}
 
 	private long appointmentCountForStatus(AppointmentStatus status) {

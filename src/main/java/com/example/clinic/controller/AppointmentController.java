@@ -8,6 +8,9 @@ import com.example.clinic.entity.AppointmentStatus;
 import com.example.clinic.service.AppointmentService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -53,6 +56,11 @@ public class AppointmentController {
     public String cancelAppointmentsForDoctorOnDate(@PathVariable Long doctorId,
                                                      @RequestParam LocalDate date) {
         return appointmentService.cancelAppointmentsForDoctorOnDate(doctorId, date);
+    }
+
+    @DeleteMapping("/cancelled/before")
+    public String deleteOldCancellations(@RequestParam LocalDate beforeDate) {
+        return appointmentService.deleteOldCancellations(beforeDate);
     }
 
     @GetMapping("/status/{status}")
@@ -101,7 +109,14 @@ public class AppointmentController {
             @PathVariable Long doctorId,
             @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return appointmentService.getAppointmentsByDoctorPage(doctorId, page, size);
+        if (page < 1) {
+            throw new IllegalArgumentException("Page must be 1 or greater.");
+        }
+        if (size < 1) {
+            throw new IllegalArgumentException("Page size must be 1 or greater.");
+        }
+        Pageable pageable = PageRequest.of(page - 1, size, Sort.by(Sort.Direction.ASC, "date"));
+        return appointmentService.getAppointmentsByDoctorPage(doctorId, pageable);
     }
 
     @GetMapping("/{id}")

@@ -44,6 +44,13 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
                                                   @Param("completedStatus") AppointmentStatus completedStatus,
                                                   @Param("cancelledStatus") AppointmentStatus cancelledStatus);
 
+        @Modifying(clearAutomatically = true, flushAutomatically = true)
+        @Query("DELETE FROM Appointment a WHERE a.status = :cancelledStatus AND a.date < :beforeDate")
+        int deleteCancelledAppointmentsBefore(@Param("cancelledStatus") AppointmentStatus cancelledStatus,
+                                                                                  @Param("beforeDate") LocalDate beforeDate);
+
+        long countByStatusAndDateBefore(AppointmentStatus status, LocalDate date);
+
     @Query("SELECT new com.example.clinic.dto.PastPendingAppointmentDto(a.patient.fullName, a.doctor.fullName, a.date) " +
             "FROM Appointment a " +
             "WHERE a.status = :status AND a.date < CURRENT_DATE " +
