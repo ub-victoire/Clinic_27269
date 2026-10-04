@@ -654,4 +654,4 @@ If you are learning Java + Spring Boot, this project is a great example of:
 
 Created for the Clinic Management REST API in this workspace.
 
-Author: @ub-victor
+**Author: *@ub-victor***
