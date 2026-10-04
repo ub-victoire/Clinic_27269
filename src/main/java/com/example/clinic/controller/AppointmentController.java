@@ -1,7 +1,6 @@
 package com.example.clinic.controller;
 
 import com.example.clinic.dto.AppointmentRequest;
-import com.example.clinic.dto.BusiestOfficeDto;
 import com.example.clinic.dto.DoctorAppointmentCountDto;
 import com.example.clinic.dto.PastPendingAppointmentDto;
 import com.example.clinic.entity.Appointment;

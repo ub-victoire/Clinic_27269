@@ -4,7 +4,6 @@ import com.example.clinic.dto.PatientRequest;
 import com.example.clinic.entity.Patient;
 import com.example.clinic.exception.ResourceNotFoundException;
 import com.example.clinic.repository.PatientRepository;
-import com.example.clinic.repository.AppointmentRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -13,11 +12,9 @@ import java.util.List;
 public class PatientService {
 
     private final PatientRepository patientRepository;
-    private final AppointmentRepository appointmentRepository;
 
-    public PatientService(PatientRepository patientRepository, AppointmentRepository appointmentRepository) {
+    public PatientService(PatientRepository patientRepository) {
         this.patientRepository = patientRepository;
-        this.appointmentRepository = appointmentRepository;
     }
 
     public List<Patient> getAll() {
@@ -32,7 +29,7 @@ public class PatientService {
         if (minAppointments < 1) {
             throw new IllegalArgumentException("minAppointments must be 1 or greater.");
         }
-        return appointmentRepository.findFrequentPatients(minAppointments);
+        return patientRepository.findFrequentPatients(minAppointments);
     }
 
     public Patient getById(Long id) {
