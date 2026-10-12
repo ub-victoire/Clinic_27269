@@ -138,8 +138,8 @@
       "request": {
         "method": "POST",
         "header": [{"key": "Content-Type", "value": "application/json"}],
-        "body": {"mode": "raw", "raw": "{\n  \"patientId\": {{patientId}},\n  \"doctorId\": {{doctorId}},\n  \"date\": \"2026-09-20\",\n  \"reason\": \"Regular checkup\",\n  \"status\": \"PENDING\"\n}"},
-        "url": {"raw": "{{baseUrl}}/api/appointments", "host": ["{{baseUrl}}"], "path": ["api", "appointments"]}
+        "body": {"mode": "raw", "raw": "{\n  \"patientId\": {{patientId}},\n  \"doctorId\": {{doctorId}},\n  \"date\": \"2027-09-20\",\n  \"reason\": \"Regular checkup\",\n  \"status\": \"PENDING\"\n}"},
+        "url": {"raw": "{{baseUrl}}/api/appointments/save", "host": ["{{baseUrl}}"], "path": ["api", "appointments", "save"]}
       },
       "event": [
         {
@@ -247,8 +247,8 @@
       "request": {
         "method": "POST",
         "header": [{"key": "Content-Type", "value": "application/json"}],
-        "body": {"mode": "raw", "raw": "{\n  \"patientId\": {{patientId}},\n  \"doctorId\": {{doctorId}},\n  \"date\": \"2026-09-20\",\n  \"reason\": \"Double booking check\",\n  \"status\": \"SCHEDULED\"\n}"},
-        "url": {"raw": "{{baseUrl}}/api/appointments", "host": ["{{baseUrl}}"], "path": ["api", "appointments"]}
+        "body": {"mode": "raw", "raw": "{\n  \"patientId\": {{patientId}},\n  \"doctorId\": {{doctorId}},\n  \"date\": \"2027-09-20\",\n  \"reason\": \"Double booking check\",\n  \"status\": \"SCHEDULED\"\n}"},
+        "url": {"raw": "{{baseUrl}}/api/appointments/save", "host": ["{{baseUrl}}"], "path": ["api", "appointments", "save"]}
       },
       "event": [{"listen": "test", "script": {"exec": ["pm.test('Doctor double-booking returns HTTP 409', function () {", "  pm.response.to.have.status(409);", "  pm.expect(pm.response.json().message).to.eql('Doctor is already booked on that date');", "});"], "type": "text/javascript"}}]
     },

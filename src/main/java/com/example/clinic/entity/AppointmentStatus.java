@@ -6,6 +6,7 @@ import java.util.Locale;
 
 public enum AppointmentStatus {
     SCHEDULED,
+    CONFIRMED,
     PENDING,
     COMPLETED,
     CANCELLED;

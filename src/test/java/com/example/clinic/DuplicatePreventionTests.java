@@ -4,8 +4,10 @@ import com.example.clinic.dto.AppointmentRequest;
 import com.example.clinic.dto.DoctorRequest;
 import com.example.clinic.dto.OfficeRequest;
 import com.example.clinic.dto.PatientRequest;
+import com.example.clinic.entity.Appointment;
 import com.example.clinic.entity.Office;
 import com.example.clinic.entity.AppointmentStatus;
+import com.example.clinic.repository.AppointmentRepository;
 import com.example.clinic.service.AppointmentService;
 import com.example.clinic.service.DoctorService;
 import com.example.clinic.service.OfficeService;
@@ -40,6 +42,9 @@ class DuplicatePreventionTests {
 
     @Autowired
     private AppointmentService appointmentService;
+
+    @Autowired
+    private AppointmentRepository appointmentRepository;
 
     @Autowired
     private MockMvc mockMvc;
@@ -95,7 +100,7 @@ class DuplicatePreventionTests {
                 .findFirst()
                 .orElseThrow();
 
-        LocalDate date = LocalDate.of(2030, 1, 15);
+        LocalDate date = LocalDate.now().plusDays(10);
         AppointmentRequest appointmentRequest = new AppointmentRequest();
         appointmentRequest.setPatientId(patient.getPatientId());
         appointmentRequest.setDoctorId(doctor.getDoctorId());
@@ -129,7 +134,7 @@ class DuplicatePreventionTests {
         secondPatientRequest.setFullName("HTTP-CONFLICT-PATIENT-TWO-" + suffix);
         var secondPatient = patientService.create(secondPatientRequest);
 
-        LocalDate date = LocalDate.of(2033, 2, 10);
+        LocalDate date = LocalDate.now().plusDays(11);
         AppointmentRequest bookedRequest = new AppointmentRequest();
         bookedRequest.setPatientId(firstPatient.getPatientId());
         bookedRequest.setDoctorId(doctor.getDoctorId());
@@ -140,7 +145,7 @@ class DuplicatePreventionTests {
         String conflictingRequest = "{\"patientId\":" + secondPatient.getPatientId()
             + ",\"doctorId\":" + doctor.getDoctorId()
             + ",\"date\":\"" + date + "\",\"status\":\"PENDING\"}";
-        mockMvc.perform(post("/api/appointments")
+        mockMvc.perform(post("/api/appointments/save")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(conflictingRequest))
             .andExpect(status().isConflict())
@@ -163,13 +168,9 @@ class DuplicatePreventionTests {
         patientRequest.setFullName("CANCELLED-BOOKING-PATIENT-" + suffix);
         var patient = patientService.create(patientRequest);
 
-        LocalDate date = LocalDate.of(2033, 2, 11);
-        AppointmentRequest cancelledRequest = new AppointmentRequest();
-        cancelledRequest.setPatientId(patient.getPatientId());
-        cancelledRequest.setDoctorId(doctor.getDoctorId());
-        cancelledRequest.setDate(date);
-        cancelledRequest.setStatus(AppointmentStatus.CANCELLED);
-        appointmentService.create(cancelledRequest);
+        LocalDate date = LocalDate.now().plusDays(12);
+        appointmentRepository.saveAndFlush(new Appointment(
+                patient, doctor, date, "Cancelled booking", AppointmentStatus.CANCELLED));
 
         AppointmentRequest activeRequest = new AppointmentRequest();
         activeRequest.setPatientId(patient.getPatientId());

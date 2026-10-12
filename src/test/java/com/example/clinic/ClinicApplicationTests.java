@@ -28,6 +28,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.MediaType;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -41,6 +42,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -90,6 +92,123 @@ class ClinicApplicationTests {
 
 		assertThat(converter.convertToEntityAttribute("Scheduled")).isEqualTo(AppointmentStatus.SCHEDULED);
 		assertThat(AppointmentStatus.fromJson("scheduled")).isEqualTo(AppointmentStatus.SCHEDULED);
+	}
+
+	@Test
+	@Transactional
+	void savesAppointmentsAtSaveEndpointWithScheduledStatusAndRejectsPastDates() throws Exception {
+		String suffix = UUID.randomUUID().toString();
+		Office office = officeRepository.saveAndFlush(new Office("B1-ROOM-" + suffix));
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("B1-DOCTOR-" + suffix, office));
+		Patient patient = patientRepository.saveAndFlush(new Patient("B1-PATIENT-" + suffix));
+		LocalDate appointmentDate = LocalDate.now().plusDays(2);
+		String request = "{\"patientId\":" + patient.getPatientId()
+				+ ",\"doctorId\":" + doctor.getDoctorId()
+				+ ",\"date\":\"" + appointmentDate + "\",\"status\":\"CANCELLED\"}";
+
+		mockMvc.perform(post("/api/appointments/save")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(request))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.status").value("SCHEDULED"));
+
+		String pastRequest = "{\"patientId\":" + patient.getPatientId()
+				+ ",\"doctorId\":" + doctor.getDoctorId()
+				+ ",\"date\":\"" + LocalDate.now().minusDays(1) + "\"}";
+		mockMvc.perform(post("/api/appointments/save")
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(pastRequest))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Appointment date cannot be in the past"));
+	}
+
+	@Test
+	@Transactional
+	void enforcesStatusTransitionsAndPreventsGeneralUpdateFromBypassingThem() throws Exception {
+		String suffix = UUID.randomUUID().toString();
+		Office office = officeRepository.saveAndFlush(new Office("B2-ROOM-" + suffix));
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("B2-DOCTOR-" + suffix, office));
+		Patient patient = patientRepository.saveAndFlush(new Patient("B2-PATIENT-" + suffix));
+		LocalDate date = LocalDate.now().plusDays(4);
+		Appointment appointment = appointmentRepository.saveAndFlush(
+				new Appointment(patient, doctor, date, "Status transitions", AppointmentStatus.SCHEDULED));
+
+		mockMvc.perform(patch("/api/appointments/{id}/status", appointment.getAppointmentId())
+						.param("status", "CONFIRMED"))
+				.andExpect(status().isOk())
+				.andExpect(content().string("Appointment status updated successfully"));
+		mockMvc.perform(patch("/api/appointments/{id}/status", appointment.getAppointmentId())
+						.param("status", "COMPLETED"))
+				.andExpect(status().isOk())
+				.andExpect(content().string("Appointment status updated successfully"));
+		mockMvc.perform(patch("/api/appointments/{id}/status", appointment.getAppointmentId())
+						.param("status", "CANCELLED"))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().string("Cannot change status from COMPLETED to CANCELLED"));
+		mockMvc.perform(patch("/api/appointments/{id}/status", Long.MAX_VALUE)
+						.param("status", "COMPLETED"))
+				.andExpect(status().isNotFound())
+				.andExpect(content().string("The appointment with that id does not exist"));
+
+		Appointment scheduled = appointmentRepository.saveAndFlush(
+				new Appointment(patient, doctor, date.plusDays(1), "General update", AppointmentStatus.SCHEDULED));
+		String update = "{\"patientId\":" + patient.getPatientId()
+				+ ",\"doctorId\":" + doctor.getDoctorId()
+				+ ",\"date\":\"" + date.plusDays(1) + "\",\"status\":\"COMPLETED\"}";
+		mockMvc.perform(put("/api/appointments/{id}", scheduled.getAppointmentId())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(update))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.message").value("Cannot change status from SCHEDULED to COMPLETED"));
+	}
+
+	@Test
+	@Transactional
+	void reschedulesAppointmentsWithRequiredValidationAndStatusReset() throws Exception {
+		String suffix = UUID.randomUUID().toString();
+		Office office = officeRepository.saveAndFlush(new Office("B3-ROOM-" + suffix));
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("B3-DOCTOR-" + suffix, office));
+		Patient patient = patientRepository.saveAndFlush(new Patient("B3-PATIENT-" + suffix));
+		LocalDate initialDate = LocalDate.now().plusDays(3);
+		LocalDate newDate = LocalDate.now().plusDays(8);
+		Appointment appointment = appointmentRepository.saveAndFlush(
+				new Appointment(patient, doctor, initialDate, "Reschedule", AppointmentStatus.CONFIRMED));
+		appointmentRepository.saveAndFlush(new Appointment(
+				patient, doctor, newDate.plusDays(1), "Conflicting date", AppointmentStatus.PENDING));
+
+		mockMvc.perform(patch("/api/appointments/{id}/reschedule", appointment.getAppointmentId())
+						.param("newDate", newDate.toString()))
+				.andExpect(status().isOk())
+				.andExpect(content().string("Appointment rescheduled successfully"));
+		Appointment rescheduled = appointmentRepository.findById(appointment.getAppointmentId()).orElseThrow();
+		assertThat(rescheduled.getDate()).isEqualTo(newDate);
+		assertThat(rescheduled.getStatus()).isEqualTo(AppointmentStatus.SCHEDULED);
+
+		mockMvc.perform(patch("/api/appointments/{id}/reschedule", appointment.getAppointmentId())
+						.param("newDate", newDate.plusDays(1).toString()))
+				.andExpect(status().isConflict())
+				.andExpect(content().string("Doctor is already booked on that date"));
+		mockMvc.perform(patch("/api/appointments/{id}/reschedule", appointment.getAppointmentId())
+						.param("newDate", LocalDate.now().minusDays(1).toString()))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().string("Appointment date cannot be in the past"));
+		mockMvc.perform(patch("/api/appointments/{id}/reschedule", Long.MAX_VALUE)
+						.param("newDate", newDate.toString()))
+				.andExpect(status().isNotFound())
+				.andExpect(content().string("The appointment with that id does not exist"));
+
+		Appointment completed = appointmentRepository.saveAndFlush(new Appointment(
+				patient, doctor, newDate.plusDays(2), "Completed", AppointmentStatus.COMPLETED));
+		mockMvc.perform(patch("/api/appointments/{id}/reschedule", completed.getAppointmentId())
+						.param("newDate", newDate.plusDays(3).toString()))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().string("A COMPLETED appointment cannot be rescheduled"));
+		Appointment cancelled = appointmentRepository.saveAndFlush(new Appointment(
+				patient, doctor, newDate.plusDays(4), "Cancelled", AppointmentStatus.CANCELLED));
+		mockMvc.perform(patch("/api/appointments/{id}/reschedule", cancelled.getAppointmentId())
+						.param("newDate", newDate.plusDays(5).toString()))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().string("A CANCELLED appointment cannot be rescheduled"));
 	}
 
 	@Test

@@ -29,7 +29,7 @@ public class AppointmentController {
         this.appointmentService = appointmentService;
     }
 
-    @PostMapping
+    @PostMapping("/save")
     public ResponseEntity<Appointment> create(@Valid @RequestBody AppointmentRequest request) {
         Appointment saved = appointmentService.create(request);
         return new ResponseEntity<>(saved, HttpStatus.CREATED);
@@ -122,6 +122,34 @@ public class AppointmentController {
     @GetMapping("/{id}")
     public Appointment getById(@PathVariable Long id) {
         return appointmentService.getById(id);
+    }
+
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<String> updateStatus(@PathVariable Long id,
+                                                @RequestParam AppointmentStatus status) {
+        String message = appointmentService.updateStatus(id, status);
+        if (message.equals("The appointment with that id does not exist")) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(message);
+        } else if (message.startsWith("Cannot change status from ")) {
+            return ResponseEntity.badRequest().body(message);
+        } else {
+            return ResponseEntity.ok(message);
+        }
+    }
+
+    @PatchMapping("/{id}/reschedule")
+    public ResponseEntity<String> reschedule(@PathVariable Long id,
+                                              @RequestParam LocalDate newDate) {
+        String message = appointmentService.reschedule(id, newDate);
+        if (message.equals("The appointment with that id does not exist")) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(message);
+        } else if (message.equals("Doctor is already booked on that date")) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(message);
+        } else if (message.equals("Appointment rescheduled successfully")) {
+            return ResponseEntity.ok(message);
+        } else {
+            return ResponseEntity.badRequest().body(message);
+        }
     }
 
     @PutMapping("/{id}")

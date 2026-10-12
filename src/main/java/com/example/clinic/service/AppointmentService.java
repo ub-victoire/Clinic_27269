@@ -109,20 +109,23 @@ public class AppointmentService {
         if (request.getDate() == null) {
             throw new IllegalArgumentException("Appointment date is required.");
         }
+        if (request.getDate().isBefore(LocalDate.now())) {
+            throw new IllegalArgumentException("Appointment date cannot be in the past");
+        }
 
         Patient patient = patientRepository.findById(request.getPatientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found with id: " + request.getPatientId()));
         Doctor doctor = doctorRepository.findById(request.getDoctorId())
                 .orElseThrow(() -> new ResourceNotFoundException("Doctor not found with id: " + request.getDoctorId()));
 
-        ensureDoctorAvailable(request.getDoctorId(), request.getDate(), request.getStatus(), null);
+        ensureDoctorAvailable(request.getDoctorId(), request.getDate(), AppointmentStatus.SCHEDULED, null);
 
         Appointment appointment = new Appointment();
         appointment.setPatient(patient);
         appointment.setDoctor(doctor);
         appointment.setDate(request.getDate());
         appointment.setReason(request.getReason());
-        appointment.setStatus(request.getStatus());
+        appointment.setStatus(AppointmentStatus.SCHEDULED);
 
         return appointmentRepository.save(appointment);
     }
@@ -142,6 +145,7 @@ public class AppointmentService {
         if (request.getDate() == null) {
             throw new IllegalArgumentException("Appointment date is required.");
         }
+        validateStatusTransition(appointment.getStatus(), request.getStatus());
 
         Patient patient = patientRepository.findById(request.getPatientId())
                 .orElseThrow(() -> new ResourceNotFoundException("Patient not found with id: " + request.getPatientId()));
@@ -157,6 +161,45 @@ public class AppointmentService {
         appointment.setStatus(request.getStatus());
 
         return appointmentRepository.save(appointment);
+    }
+
+    public String updateStatus(Long id, AppointmentStatus newStatus) {
+        Appointment appointment = appointmentRepository.findById(id).orElse(null);
+        if (appointment == null) {
+            return "The appointment with that id does not exist";
+        }
+        if (!isValidStatusTransition(appointment.getStatus(), newStatus)) {
+            return "Cannot change status from " + appointment.getStatus() + " to " + newStatus;
+        }
+
+        appointment.setStatus(newStatus);
+        appointmentRepository.save(appointment);
+        return "Appointment status updated successfully";
+    }
+
+    public String reschedule(Long id, LocalDate newDate) {
+        Appointment appointment = appointmentRepository.findById(id).orElse(null);
+        if (appointment == null) {
+            return "The appointment with that id does not exist";
+        }
+        if (appointment.getStatus() == AppointmentStatus.COMPLETED) {
+            return "A COMPLETED appointment cannot be rescheduled";
+        }
+        if (appointment.getStatus() == AppointmentStatus.CANCELLED) {
+            return "A CANCELLED appointment cannot be rescheduled";
+        }
+        if (newDate.isBefore(LocalDate.now())) {
+            return "Appointment date cannot be in the past";
+        }
+        if (appointmentRepository.existsByDoctor_DoctorIdAndDateAndStatusNotAndAppointmentIdNot(
+                appointment.getDoctor().getDoctorId(), newDate, AppointmentStatus.CANCELLED, id)) {
+            return "Doctor is already booked on that date";
+        }
+
+        appointment.setDate(newDate);
+        appointment.setStatus(AppointmentStatus.SCHEDULED);
+        appointmentRepository.save(appointment);
+        return "Appointment rescheduled successfully";
     }
 
     public void delete(Long id) {
@@ -178,5 +221,24 @@ public class AppointmentService {
         if (doctorIsBooked) {
             throw new IllegalStateException("Doctor is already booked on that date");
         }
+    }
+
+    private void validateStatusTransition(AppointmentStatus currentStatus, AppointmentStatus newStatus) {
+        if (!isValidStatusTransition(currentStatus, newStatus)) {
+            throw new IllegalArgumentException("Cannot change status from " + currentStatus + " to " + newStatus);
+        }
+    }
+
+    private boolean isValidStatusTransition(AppointmentStatus currentStatus, AppointmentStatus newStatus) {
+        if (currentStatus == newStatus) {
+            return true;
+        }
+        if (currentStatus == AppointmentStatus.SCHEDULED) {
+            return newStatus == AppointmentStatus.CONFIRMED || newStatus == AppointmentStatus.CANCELLED;
+        }
+        if (currentStatus == AppointmentStatus.CONFIRMED) {
+            return newStatus == AppointmentStatus.COMPLETED || newStatus == AppointmentStatus.CANCELLED;
+        }
+        return false;
     }
 }

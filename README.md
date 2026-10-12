@@ -246,9 +246,11 @@ All API routes are under `/api`.
 
 | Method | Endpoint | Description |
 | --- | --- | --- |
-| POST | `/api/appointments` | Create an appointment |
+| POST | `/api/appointments/save` | Save an appointment (date must not be in the past; status starts as SCHEDULED) |
 | GET | `/api/appointments` | Get all appointments |
 | GET | `/api/appointments/{id}` | Get appointment by id |
+| PATCH | `/api/appointments/{id}/status?status=COMPLETED` | Apply a permitted appointment status transition |
+| PATCH | `/api/appointments/{id}/reschedule?newDate=2026-10-30` | Reschedule a non-final appointment |
 | GET | `/api/appointments/counts-by-status` | Get `[status, count]` rows for statuses with appointments |
 | GET | `/api/appointments/busiest-office` | Get the busiest office and its appointment count, or the empty-result message |
 | GET | `/api/appointments/status/{status}` | Get appointments with an enum status, earliest date first |
@@ -282,7 +284,10 @@ All API routes are under `/api`.
 ### Part A Query Rules
 
 - Patient last-name matching ignores letter case and sorts by first name ascending. New requests can supply `firstName` and `lastName`; legacy `fullName` requests remain accepted and use the final whitespace-separated word as the last name. Existing patient rows are backfilled at application startup.
-- Appointment statuses are `SCHEDULED`, `PENDING`, `COMPLETED`, and `CANCELLED`. Status input is case-insensitive; responses use uppercase enum names. Status queries sort by appointment date ascending.
+- Appointment statuses are `SCHEDULED`, `CONFIRMED`, `PENDING`, `COMPLETED`, and `CANCELLED`. Status queries sort by appointment date ascending.
+- New appointments are saved as `SCHEDULED` regardless of the status in the request, and dates before today are rejected.
+- Status changes allow `SCHEDULED` to `CONFIRMED` or `CANCELLED`, and `CONFIRMED` to `COMPLETED` or `CANCELLED`. `COMPLETED` and `CANCELLED` are final. The general appointment update endpoint enforces the same transition rules.
+- Rescheduling rejects completed or cancelled appointments, past dates, and dates where the doctor has another non-cancelled appointment. A successful reschedule sets the status back to `SCHEDULED`.
 - The date-range endpoint parses ISO `yyyy-MM-dd` request parameters in the controller. Both the start and end dates are included; invalid or reversed ranges return HTTP 400.
 - A doctor cannot receive a second non-cancelled appointment on the same date. A cancelled appointment does not reserve the date. Conflicts return HTTP 409 with the message `Doctor is already booked on that date`.
 
