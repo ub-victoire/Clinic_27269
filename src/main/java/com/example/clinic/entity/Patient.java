@@ -34,6 +34,9 @@ public class Patient {
     @Column(name = "last_name")
     private String lastName;
 
+    @Column(name = "ss_number")
+    private String ssNumber;
+
     @JsonIgnore
     @OneToMany(mappedBy = "patient")
     private List<Appointment> appointments = new ArrayList<>();
@@ -88,6 +91,14 @@ public class Patient {
 
     public String getLastName() {
         return lastName;
+    }
+
+    public String getSsNumber() {
+        return ssNumber;
+    }
+
+    public void setSsNumber(String ssNumber) {
+        this.ssNumber = ssNumber;
     }
 
     public void setLastName(String lastName) {

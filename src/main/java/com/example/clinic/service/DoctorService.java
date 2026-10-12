@@ -43,6 +43,10 @@ public class DoctorService {
         return doctorRepository.findDoctorsWithoutOffice();
     }
 
+    public List<Doctor> searchByName(String name) {
+        return doctorRepository.searchByName(name);
+    }
+
     public String changeOffice(Long doctorId, String officeNumber) {
         Doctor doctor = doctorRepository.findById(doctorId).orElse(null);
         if (doctor == null) {

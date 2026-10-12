@@ -40,6 +40,7 @@ public class PatientService {
     public Patient create(PatientRequest request) {
         Patient patient = new Patient();
         applyName(patient, request);
+        patient.setSsNumber(request.getSsNumber());
         if (patientRepository.existsByFullName(patient.getFullName())) {
             throw new IllegalArgumentException("Patient with full name '" + patient.getFullName() + "' already exists.");
         }
@@ -51,6 +52,9 @@ public class PatientService {
         Patient patient = getById(id);
 
         applyName(patient, request);
+        if (request.getSsNumber() != null) {
+            patient.setSsNumber(request.getSsNumber());
+        }
         return patientRepository.save(patient);
     }
 

@@ -5,6 +5,7 @@ public class PatientRequest {
     private String fullName;
     private String firstName;
     private String lastName;
+    private String ssNumber;
 
     public String getFullName() {
         return fullName;
@@ -28,5 +29,13 @@ public class PatientRequest {
 
     public void setLastName(String lastName) {
         this.lastName = lastName;
+    }
+
+    public String getSsNumber() {
+        return ssNumber;
+    }
+
+    public void setSsNumber(String ssNumber) {
+        this.ssNumber = ssNumber;
     }
 }

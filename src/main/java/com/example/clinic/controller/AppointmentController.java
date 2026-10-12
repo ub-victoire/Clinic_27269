@@ -158,8 +158,12 @@ public class AppointmentController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
-        appointmentService.delete(id);
+    public ResponseEntity<String> delete(@PathVariable Long id) {
+        String message = appointmentService.delete(id);
+        if (message.equals("That appointment has prescriptions, delete them first")) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(message);
+        }
         return ResponseEntity.noContent().build();
     }
 }

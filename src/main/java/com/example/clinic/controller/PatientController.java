@@ -3,6 +3,7 @@ package com.example.clinic.controller;
 import com.example.clinic.dto.PatientRequest;
 import com.example.clinic.entity.Patient;
 import com.example.clinic.service.PatientService;
+import com.example.clinic.service.AppointmentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -15,9 +16,11 @@ import java.util.List;
 public class PatientController {
 
     private final PatientService patientService;
+    private final AppointmentService appointmentService;
 
-    public PatientController(PatientService patientService) {
+    public PatientController(PatientService patientService, AppointmentService appointmentService) {
         this.patientService = patientService;
+        this.appointmentService = appointmentService;
     }
 
     @PostMapping
@@ -39,6 +42,16 @@ public class PatientController {
     @GetMapping("/frequent")
     public List<Patient> getFrequent(@RequestParam long minAppointments) {
         return patientService.getFrequent(minAppointments);
+    }
+
+    @GetMapping("/{ssNumber}/upcoming")
+    public ResponseEntity<?> getUpcomingAppointments(@PathVariable String ssNumber) {
+        var appointments = appointmentService.getPatientUpcomingAppointments(ssNumber);
+        if (appointments.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body("That patient with that ssnumber does not exist");
+        }
+        return ResponseEntity.ok(appointments.get());
     }
 
     @GetMapping("/{id}")

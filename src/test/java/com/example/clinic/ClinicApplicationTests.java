@@ -8,6 +8,7 @@ import com.example.clinic.entity.DoctorSpecialization;
 import com.example.clinic.entity.DoctorSpecializationId;
 import com.example.clinic.entity.Office;
 import com.example.clinic.entity.Patient;
+import com.example.clinic.entity.Prescription;
 import com.example.clinic.entity.Specialization;
 import com.example.clinic.dto.PatientRequest;
 import com.example.clinic.dto.DoctorRequest;
@@ -17,6 +18,7 @@ import com.example.clinic.repository.DoctorRepository;
 import com.example.clinic.repository.DoctorSpecializationRepository;
 import com.example.clinic.repository.OfficeRepository;
 import com.example.clinic.repository.PatientRepository;
+import com.example.clinic.repository.PrescriptionRepository;
 import com.example.clinic.repository.SpecializationRepository;
 import com.example.clinic.service.PatientService;
 import com.example.clinic.service.AppointmentService;
@@ -56,6 +58,9 @@ class ClinicApplicationTests {
 	private AppointmentRepository appointmentRepository;
 
 	@Autowired
+	private PrescriptionRepository prescriptionRepository;
+
+	@Autowired
 	private AppointmentService appointmentService;
 
 	@Autowired
@@ -87,11 +92,256 @@ class ClinicApplicationTests {
 	}
 
 	@Test
+	@Transactional
+	void servesDoctorAgendaPatientUpcomingSearchAndDashboardSummary() throws Exception {
+		String suffix = UUID.randomUUID().toString();
+		LocalDate today = LocalDate.now();
+		Office office = officeRepository.saveAndFlush(new Office("D-ROOM-" + suffix));
+		Doctor doctor = new Doctor();
+		doctor.setNameParts("Giselle", "Alpha-" + suffix);
+		doctor.setOffice(office);
+		doctor = doctorRepository.saveAndFlush(doctor);
+		Patient patient = new Patient("D-PATIENT-" + suffix);
+		patient.setSsNumber("D-SS-" + suffix);
+		patient = patientRepository.saveAndFlush(patient);
+
+		Appointment agendaScheduled = appointmentRepository.saveAndFlush(new Appointment(
+				patient, doctor, today, "Agenda scheduled", AppointmentStatus.SCHEDULED));
+		appointmentRepository.saveAndFlush(new Appointment(
+				patient, doctor, today, "Agenda cancelled", AppointmentStatus.CANCELLED));
+		appointmentRepository.saveAndFlush(new Appointment(
+				patient, doctor, today, "Agenda completed", AppointmentStatus.COMPLETED));
+		Appointment upcomingToday = agendaScheduled;
+		Appointment upcomingConfirmed = appointmentRepository.saveAndFlush(new Appointment(
+				patient, doctor, today.plusDays(1), "Upcoming confirmed", AppointmentStatus.CONFIRMED));
+		appointmentRepository.saveAndFlush(new Appointment(
+				patient, doctor, today.plusDays(2), "Upcoming cancelled", AppointmentStatus.CANCELLED));
+		appointmentRepository.saveAndFlush(new Appointment(
+				patient, doctor, today.minusDays(1), "Past scheduled", AppointmentStatus.SCHEDULED));
+		appointmentRepository.saveAndFlush(new Appointment(
+				patient, doctor, today.plusDays(3), "Upcoming completed", AppointmentStatus.COMPLETED));
+
+		mockMvc.perform(get("/api/doctors/{doctorId}/agenda", doctor.getDoctorId()).param("date", today.toString()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(2))
+				.andExpect(jsonPath("$[*].status").value(
+						org.hamcrest.Matchers.containsInAnyOrder("SCHEDULED", "COMPLETED")));
+		mockMvc.perform(get("/api/doctors/{doctorId}/agenda", Long.MAX_VALUE).param("date", today.toString()))
+				.andExpect(status().isNotFound())
+				.andExpect(content().string("The doctor with that id does not exist"));
+
+		mockMvc.perform(get("/api/patients/{ssNumber}/upcoming", patient.getSsNumber()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(2))
+				.andExpect(jsonPath("$[0].appointmentId").value(upcomingToday.getAppointmentId()))
+				.andExpect(jsonPath("$[1].appointmentId").value(upcomingConfirmed.getAppointmentId()));
+		mockMvc.perform(get("/api/patients/{ssNumber}/upcoming", "missing-" + suffix))
+				.andExpect(status().isNotFound())
+				.andExpect(content().string("That patient with that ssnumber does not exist"));
+
+		mockMvc.perform(get("/api/doctors/search").param("name", "gIs"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].doctorId").value(doctor.getDoctorId()));
+
+		String summary = mockMvc.perform(get("/api/dashboard/summary"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.patients").value(patientRepository.count()))
+				.andExpect(jsonPath("$.doctors").value(doctorRepository.count()))
+				.andExpect(jsonPath("$.freeOffices").value(officeRepository.findFreeOffices().size()))
+				.andExpect(jsonPath("$.appointmentsToday").value(appointmentRepository.countByDate(today)))
+				.andExpect(jsonPath("$.scheduled").value(appointmentRepository.countByStatus(AppointmentStatus.SCHEDULED)))
+				.andExpect(jsonPath("$.prescriptions").value(prescriptionRepository.count()))
+				.andReturn().getResponse().getContentAsString();
+		assertThat(summary.indexOf("\"patients\"")).isLessThan(summary.indexOf("\"doctors\""));
+		assertThat(summary.indexOf("\"doctors\"")).isLessThan(summary.indexOf("\"freeOffices\""));
+		assertThat(summary.indexOf("\"freeOffices\"")).isLessThan(summary.indexOf("\"appointmentsToday\""));
+		assertThat(summary.indexOf("\"appointmentsToday\"")).isLessThan(summary.indexOf("\"scheduled\""));
+		assertThat(summary.indexOf("\"scheduled\"")).isLessThan(summary.indexOf("\"prescriptions\""));
+	}
+
+	@Test
 	void readsLegacyMixedCaseAppointmentStatuses() {
 		AppointmentStatusConverter converter = new AppointmentStatusConverter();
 
 		assertThat(converter.convertToEntityAttribute("Scheduled")).isEqualTo(AppointmentStatus.SCHEDULED);
 		assertThat(AppointmentStatus.fromJson("scheduled")).isEqualTo(AppointmentStatus.SCHEDULED);
+	}
+
+	@Test
+	@Transactional
+	void savesPrescriptionsOnlyForCompletedAppointments() throws Exception {
+		String suffix = UUID.randomUUID().toString();
+		Office office = officeRepository.saveAndFlush(new Office("C1-ROOM-" + suffix));
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("C1-DOCTOR-" + suffix, office));
+		Patient patient = patientRepository.saveAndFlush(new Patient("C1-PATIENT-" + suffix));
+		Appointment completed = appointmentRepository.saveAndFlush(new Appointment(
+				patient, doctor, LocalDate.now(), "Completed visit", AppointmentStatus.COMPLETED));
+		Appointment scheduled = appointmentRepository.saveAndFlush(new Appointment(
+				patient, doctor, LocalDate.now().plusDays(1), "Scheduled visit", AppointmentStatus.SCHEDULED));
+
+		String prescriptionBody = "{\"medicineName\":\"Medicine " + suffix
+				+ "\",\"dosage\":\"1 tablet daily\",\"durationDays\":7,"
+				+ "\"issuedDate\":\"2000-01-01\"}";
+		mockMvc.perform(post("/api/prescriptions/save")
+						.param("appointmentId", completed.getAppointmentId().toString())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(prescriptionBody))
+				.andExpect(status().isCreated())
+				.andExpect(content().string("Prescription saved successfully"));
+
+		Prescription saved = prescriptionRepository.findAll().stream()
+				.filter(prescription -> prescription.getMedicineName().equals("Medicine " + suffix))
+				.findFirst().orElseThrow();
+		assertThat(saved.getPrescriptionId()).isNotNull();
+		assertThat(saved.getIssuedDate()).isEqualTo(LocalDate.now());
+		assertThat(saved.getAppointment().getAppointmentId()).isEqualTo(completed.getAppointmentId());
+
+		mockMvc.perform(post("/api/prescriptions/save")
+						.param("appointmentId", scheduled.getAppointmentId().toString())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(prescriptionBody))
+				.andExpect(status().isBadRequest())
+				.andExpect(content().string("Prescriptions are only for COMPLETED appointments"));
+		mockMvc.perform(post("/api/prescriptions/save")
+						.param("appointmentId", String.valueOf(Long.MAX_VALUE))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(prescriptionBody))
+				.andExpect(status().isNotFound())
+				.andExpect(content().string("The appointment with that id does not exist"));
+	}
+
+	@Test
+	@Transactional
+	void getsPrescriptionsForExistingAppointmentAndNotFoundForMissingAppointment() throws Exception {
+		String suffix = UUID.randomUUID().toString();
+		Office office = officeRepository.saveAndFlush(new Office("C2-ROOM-" + suffix));
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("C2-DOCTOR-" + suffix, office));
+		Patient patient = patientRepository.saveAndFlush(new Patient("C2-PATIENT-" + suffix));
+		Appointment appointment = appointmentRepository.saveAndFlush(new Appointment(
+				patient, doctor, LocalDate.now(), "Appointment prescriptions", AppointmentStatus.COMPLETED));
+
+		mockMvc.perform(get("/api/prescriptions/appointment/{appointmentId}", appointment.getAppointmentId()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$").isArray())
+				.andExpect(jsonPath("$.length()").value(0));
+
+		Prescription prescription = new Prescription();
+		prescription.setMedicineName("C2 medicine " + suffix);
+		prescription.setDosage("2 per day");
+		prescription.setDurationDays(4);
+		prescription.setIssuedDate(LocalDate.now());
+		prescription.setAppointment(appointment);
+		prescriptionRepository.saveAndFlush(prescription);
+		mockMvc.perform(get("/api/prescriptions/appointment/{appointmentId}", appointment.getAppointmentId()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].medicineName").value("C2 medicine " + suffix));
+		mockMvc.perform(get("/api/prescriptions/appointment/{appointmentId}", Long.MAX_VALUE))
+				.andExpect(status().isNotFound())
+				.andExpect(content().string("The appointment with that id does not exist"));
+	}
+
+	@Test
+	@Transactional
+	void getsPatientPrescriptionHistoryBySocialSecurityNumberNewestFirst() throws Exception {
+		String suffix = UUID.randomUUID().toString();
+		String ssNumber = "C3-SS-" + suffix;
+		Office office = officeRepository.saveAndFlush(new Office("C3-ROOM-" + suffix));
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("C3-DOCTOR-" + suffix, office));
+		Patient patient = new Patient("C3-PATIENT-" + suffix);
+		patient.setSsNumber(ssNumber);
+		patient = patientRepository.saveAndFlush(patient);
+		Patient unrelated = new Patient("C3-OTHER-PATIENT-" + suffix);
+		unrelated.setSsNumber("C3-OTHER-SS-" + suffix);
+		unrelated = patientRepository.saveAndFlush(unrelated);
+		Appointment firstAppointment = appointmentRepository.saveAndFlush(new Appointment(
+				patient, doctor, LocalDate.now(), "C3 first", AppointmentStatus.COMPLETED));
+		Appointment secondAppointment = appointmentRepository.saveAndFlush(new Appointment(
+				patient, doctor, LocalDate.now(), "C3 second", AppointmentStatus.COMPLETED));
+		Appointment otherAppointment = appointmentRepository.saveAndFlush(new Appointment(
+				unrelated, doctor, LocalDate.now(), "C3 unrelated", AppointmentStatus.COMPLETED));
+		Prescription older = new Prescription();
+		older.setMedicineName("C3 older " + suffix);
+		older.setDosage("once");
+		older.setDurationDays(1);
+		older.setIssuedDate(LocalDate.now().minusDays(2));
+		older.setAppointment(firstAppointment);
+		prescriptionRepository.saveAndFlush(older);
+		Prescription newer = new Prescription();
+		newer.setMedicineName("C3 newer " + suffix);
+		newer.setDosage("twice");
+		newer.setDurationDays(2);
+		newer.setIssuedDate(LocalDate.now());
+		newer.setAppointment(secondAppointment);
+		prescriptionRepository.saveAndFlush(newer);
+		Prescription other = new Prescription();
+		other.setMedicineName("C3 unrelated " + suffix);
+		other.setDosage("once");
+		other.setDurationDays(1);
+		other.setIssuedDate(LocalDate.now());
+		other.setAppointment(otherAppointment);
+		prescriptionRepository.saveAndFlush(other);
+
+		mockMvc.perform(get("/api/prescriptions/patient/{ssNumber}", ssNumber))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[0].medicineName").value("C3 newer " + suffix))
+				.andExpect(jsonPath("$[1].medicineName").value("C3 older " + suffix))
+				.andExpect(jsonPath("$.length()").value(2));
+		mockMvc.perform(get("/api/prescriptions/patient/{ssNumber}", "C3-MISSING-" + suffix))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(0));
+	}
+
+	@Test
+	@Transactional
+	void updatesAndDeletesPrescriptionWhilePreservingItsAssociationAndProtectingAppointments() throws Exception {
+		String suffix = UUID.randomUUID().toString();
+		Office office = officeRepository.saveAndFlush(new Office("C4-ROOM-" + suffix));
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("C4-DOCTOR-" + suffix, office));
+		Patient patient = patientRepository.saveAndFlush(new Patient("C4-PATIENT-" + suffix));
+		Appointment appointment = appointmentRepository.saveAndFlush(new Appointment(
+				patient, doctor, LocalDate.now(), "C4 visit", AppointmentStatus.COMPLETED));
+		Prescription prescription = new Prescription();
+		prescription.setMedicineName("C4 old " + suffix);
+		prescription.setDosage("once");
+		prescription.setDurationDays(3);
+		prescription.setIssuedDate(LocalDate.now().minusDays(1));
+		prescription.setAppointment(appointment);
+		prescription = prescriptionRepository.saveAndFlush(prescription);
+		UUID prescriptionId = prescription.getPrescriptionId();
+		LocalDate issuedDate = prescription.getIssuedDate();
+
+		String updateBody = "{\"medicineName\":\"C4 updated " + suffix
+				+ "\",\"dosage\":\"twice\",\"durationDays\":5,"
+				+ "\"issuedDate\":\"2000-01-01\",\"appointment\":null}";
+		mockMvc.perform(put("/api/prescriptions/update/{id}", prescriptionId)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(updateBody))
+				.andExpect(status().isOk())
+				.andExpect(content().string("Prescription updated successfully"));
+		Prescription updated = prescriptionRepository.findById(prescriptionId).orElseThrow();
+		assertThat(updated.getMedicineName()).isEqualTo("C4 updated " + suffix);
+		assertThat(updated.getDosage()).isEqualTo("twice");
+		assertThat(updated.getDurationDays()).isEqualTo(5);
+		assertThat(updated.getPrescriptionId()).isEqualTo(prescriptionId);
+		assertThat(updated.getIssuedDate()).isEqualTo(issuedDate);
+		assertThat(updated.getAppointment().getAppointmentId()).isEqualTo(appointment.getAppointmentId());
+		mockMvc.perform(put("/api/prescriptions/update/{id}", UUID.randomUUID())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(updateBody))
+				.andExpect(status().isNotFound())
+				.andExpect(content().string("The prescription with that id does not exist"));
+
+		mockMvc.perform(delete("/api/appointments/{id}", appointment.getAppointmentId()))
+				.andExpect(status().isConflict())
+				.andExpect(content().string("That appointment has prescriptions, delete them first"));
+		mockMvc.perform(delete("/api/prescriptions/delete/{id}", prescriptionId))
+				.andExpect(status().isOk())
+				.andExpect(content().string("Prescription deleted successfully"));
+		mockMvc.perform(delete("/api/prescriptions/delete/{id}", prescriptionId))
+				.andExpect(status().isNotFound())
+				.andExpect(content().string("The prescription with that id does not exist"));
+		mockMvc.perform(delete("/api/appointments/{id}", appointment.getAppointmentId()))
+				.andExpect(status().isNoContent());
 	}
 
 	@Test

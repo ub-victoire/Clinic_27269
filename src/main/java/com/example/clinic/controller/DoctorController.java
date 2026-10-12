@@ -5,11 +5,13 @@ import com.example.clinic.entity.Doctor;
 import com.example.clinic.entity.Patient;
 import com.example.clinic.service.DoctorService;
 import com.example.clinic.service.DoctorSpecializationService;
+import com.example.clinic.service.AppointmentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -18,10 +20,13 @@ public class DoctorController {
 
     private final DoctorService doctorService;
     private final DoctorSpecializationService doctorSpecializationService;
+    private final AppointmentService appointmentService;
 
-    public DoctorController(DoctorService doctorService, DoctorSpecializationService doctorSpecializationService) {
+    public DoctorController(DoctorService doctorService, DoctorSpecializationService doctorSpecializationService,
+                            AppointmentService appointmentService) {
         this.doctorService = doctorService;
         this.doctorSpecializationService = doctorSpecializationService;
+        this.appointmentService = appointmentService;
     }
 
     @PostMapping
@@ -43,6 +48,20 @@ public class DoctorController {
     @GetMapping("/without-office")
     public List<Doctor> getWithoutOffice() {
         return doctorService.getWithoutOffice();
+    }
+
+    @GetMapping("/search")
+    public List<Doctor> searchByName(@RequestParam String name) {
+        return doctorService.searchByName(name);
+    }
+
+    @GetMapping("/{doctorId}/agenda")
+    public ResponseEntity<?> getAgenda(@PathVariable Long doctorId, @RequestParam LocalDate date) {
+        var agenda = appointmentService.getDoctorAgenda(doctorId, date);
+        if (agenda.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body("The doctor with that id does not exist");
+        }
+        return ResponseEntity.ok(agenda.get());
     }
 
     @PutMapping("/{doctorId}/specializations/{specializationId}")

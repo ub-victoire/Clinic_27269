@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import org.springframework.data.domain.Page;
 
 import java.util.List;
+import java.util.Collection;
 
 public interface AppointmentRepository extends JpaRepository<Appointment, Long> {
     List<Appointment> findByPatient_PatientId(Long id);
@@ -22,6 +23,12 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
         List<Appointment> findByDoctor_DoctorIdAndStatusOrderByDateAsc(Long doctorId, AppointmentStatus status);
         List<Appointment> findByStatusOrderByDateAsc(AppointmentStatus status);
         List<Appointment> findByDateBetweenOrderByDateAsc(LocalDate startDate, LocalDate endDate);
+        List<Appointment> findByDoctor_DoctorIdAndDateAndStatusNotOrderByDateAsc(
+                Long doctorId, LocalDate date, AppointmentStatus status);
+        List<Appointment> findByPatient_SsNumberAndDateGreaterThanEqualAndStatusInOrderByDateAsc(
+                String ssNumber, LocalDate date, Collection<AppointmentStatus> statuses);
+        long countByDate(LocalDate date);
+        long countByStatus(AppointmentStatus status);
             boolean existsByDoctor_DoctorIdAndDateAndStatusNot(Long doctorId, LocalDate date, AppointmentStatus status);
             boolean existsByDoctor_DoctorIdAndDateAndStatusNotAndAppointmentIdNot(
                     Long doctorId, LocalDate date, AppointmentStatus status, Long appointmentId);

@@ -212,6 +212,7 @@ All API routes are under `/api`.
 | GET | `/api/patients/{id}` | Get patient by id |
 | GET | `/api/patients/last-name/{lastName}` | Find patients by last name, case-insensitive and first-name sorted |
 | GET | `/api/patients/frequent?minAppointments=N` | Get patients meeting the appointment-count threshold, most appointments first |
+| GET | `/api/patients/{ssNumber}/upcoming` | Get today's and future SCHEDULED or CONFIRMED appointments, ordered by date |
 | PUT | `/api/patients/{id}` | Update patient |
 | DELETE | `/api/patients/{id}` | Delete patient |
 
@@ -223,6 +224,8 @@ All API routes are under `/api`.
 | GET | `/api/doctors` | Get all doctors |
 | GET | `/api/doctors/specialization/{specializationName}` | Get doctors holding a specialization, case-insensitive |
 | GET | `/api/doctors/without-office` | Get doctors without an office, sorted by last name |
+| GET | `/api/doctors/search?name=gis` | Search first and last names without case sensitivity, sorted by last name |
+| GET | `/api/doctors/{doctorId}/agenda?date=YYYY-MM-DD` | Get a doctor's appointments for a date, excluding CANCELLED appointments |
 | PUT | `/api/doctors/{doctorId}/specializations/{specializationId}` | Add a specialization to a doctor |
 | DELETE | `/api/doctors/{doctorId}/specializations/{specializationId}` | Remove a specialization from a doctor |
 | PATCH | `/api/doctors/{doctorId}/office?officeNumber=104` | Move a doctor to an unoccupied office |
@@ -265,6 +268,22 @@ All API routes are under `/api`.
 | PUT | `/api/appointments/{id}` | Update appointment |
 | DELETE | `/api/appointments/{id}` | Delete appointment |
 
+### Prescriptions
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| POST | `/api/prescriptions/save?appointmentId={appointmentId}` | Save a prescription for a completed appointment |
+| GET | `/api/prescriptions/appointment/{appointmentId}` | Get prescriptions for an appointment |
+| GET | `/api/prescriptions/patient/{ssNumber}` | Get a patient's prescription history, newest first |
+| PUT | `/api/prescriptions/update/{id}` | Update prescription medicine, dosage, and duration |
+| DELETE | `/api/prescriptions/delete/{id}` | Delete a prescription |
+
+### Dashboard
+
+| Method | Endpoint | Description |
+| --- | --- | --- |
+| GET | `/api/dashboard/summary` | Get patient, doctor, free-office, today's appointment, scheduled appointment, and prescription counts |
+
 ### Doctor-Specialization Links
 
 | Method | Endpoint | Description |
@@ -288,6 +307,7 @@ All API routes are under `/api`.
 - New appointments are saved as `SCHEDULED` regardless of the status in the request, and dates before today are rejected.
 - Status changes allow `SCHEDULED` to `CONFIRMED` or `CANCELLED`, and `CONFIRMED` to `COMPLETED` or `CANCELLED`. `COMPLETED` and `CANCELLED` are final. The general appointment update endpoint enforces the same transition rules.
 - Rescheduling rejects completed or cancelled appointments, past dates, and dates where the doctor has another non-cancelled appointment. A successful reschedule sets the status back to `SCHEDULED`.
+- Prescriptions have UUID identifiers and belong to an appointment. They can only be created for completed appointments; their issue date is set to today. Appointment deletion returns HTTP 409 while prescriptions remain linked. `Patient.ssNumber` is nullable for existing patients and can be supplied in patient create/update request bodies.
 - The date-range endpoint parses ISO `yyyy-MM-dd` request parameters in the controller. Both the start and end dates are included; invalid or reversed ranges return HTTP 400.
 - A doctor cannot receive a second non-cancelled appointment on the same date. A cancelled appointment does not reserve the date. Conflicts return HTTP 409 with the message `Doctor is already booked on that date`.
 

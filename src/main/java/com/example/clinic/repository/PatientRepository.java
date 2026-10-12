@@ -9,6 +9,7 @@ import java.util.List;
 
 public interface PatientRepository extends JpaRepository<Patient, Long> {
     boolean existsByFullName(String fullName);
+    boolean existsBySsNumber(String ssNumber);
     List<Patient> findByLastNameIgnoreCaseOrderByFirstNameAsc(String lastName);
 
     @Query("SELECT DISTINCT p FROM Patient p JOIN p.appointments a WHERE a.doctor.doctorId = :doctorId")

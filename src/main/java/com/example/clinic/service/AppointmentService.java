@@ -12,6 +12,7 @@ import com.example.clinic.exception.ResourceNotFoundException;
 import com.example.clinic.repository.AppointmentRepository;
 import com.example.clinic.repository.DoctorRepository;
 import com.example.clinic.repository.PatientRepository;
+import com.example.clinic.repository.PrescriptionRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.data.domain.Page;
@@ -28,13 +29,16 @@ public class AppointmentService {
     private final AppointmentRepository appointmentRepository;
     private final PatientRepository patientRepository;
     private final DoctorRepository doctorRepository;
+    private final PrescriptionRepository prescriptionRepository;
 
     public AppointmentService(AppointmentRepository appointmentRepository,
                               PatientRepository patientRepository,
-                              DoctorRepository doctorRepository) {
+                              DoctorRepository doctorRepository,
+                              PrescriptionRepository prescriptionRepository) {
         this.appointmentRepository = appointmentRepository;
         this.patientRepository = patientRepository;
         this.doctorRepository = doctorRepository;
+        this.prescriptionRepository = prescriptionRepository;
     }
 
     public List<Appointment> getAll() {
@@ -55,6 +59,23 @@ public class AppointmentService {
 
     public List<Appointment> getByDateRange(LocalDate startDate, LocalDate endDate) {
         return appointmentRepository.findByDateBetweenOrderByDateAsc(startDate, endDate);
+    }
+
+    public Optional<List<Appointment>> getDoctorAgenda(Long doctorId, LocalDate date) {
+        if (!doctorRepository.existsById(doctorId)) {
+            return Optional.empty();
+        }
+        return Optional.of(appointmentRepository.findByDoctor_DoctorIdAndDateAndStatusNotOrderByDateAsc(
+                doctorId, date, AppointmentStatus.CANCELLED));
+    }
+
+    public Optional<List<Appointment>> getPatientUpcomingAppointments(String ssNumber) {
+        if (!patientRepository.existsBySsNumber(ssNumber)) {
+            return Optional.empty();
+        }
+        return Optional.of(appointmentRepository
+                .findByPatient_SsNumberAndDateGreaterThanEqualAndStatusInOrderByDateAsc(
+                        ssNumber, LocalDate.now(), List.of(AppointmentStatus.SCHEDULED, AppointmentStatus.CONFIRMED)));
     }
 
     public List<DoctorAppointmentCountDto> getAppointmentCountsByDoctor() {
@@ -202,9 +223,13 @@ public class AppointmentService {
         return "Appointment rescheduled successfully";
     }
 
-    public void delete(Long id) {
+    public String delete(Long id) {
         Appointment appointment = getById(id);
+        if (prescriptionRepository.existsByAppointment_AppointmentId(id)) {
+            return "That appointment has prescriptions, delete them first";
+        }
         appointmentRepository.delete(appointment);
+        return "Appointment deleted successfully";
     }
 
     private void ensureDoctorAvailable(Long doctorId, LocalDate date, AppointmentStatus requestedStatus,
