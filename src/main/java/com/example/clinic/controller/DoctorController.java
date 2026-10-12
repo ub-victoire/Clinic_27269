@@ -55,6 +55,11 @@ public class DoctorController {
         return doctorService.searchByName(name);
     }
 
+    @GetMapping("/workload")
+    public List<Object[]> getWorkload(@RequestParam LocalDate start, @RequestParam LocalDate end) {
+        return doctorService.getWorkload(start, end);
+    }
+
     @GetMapping("/{doctorId}/agenda")
     public ResponseEntity<?> getAgenda(@PathVariable Long doctorId, @RequestParam LocalDate date) {
         var agenda = appointmentService.getDoctorAgenda(doctorId, date);

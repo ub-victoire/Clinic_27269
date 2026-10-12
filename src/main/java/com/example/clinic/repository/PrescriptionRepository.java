@@ -17,4 +17,8 @@ public interface PrescriptionRepository extends JpaRepository<Prescription, UUID
             "WHERE p.appointment.patient.ssNumber = :ssNumber " +
             "ORDER BY p.issuedDate DESC")
     List<Prescription> findByPatientSsNumberOrderByIssuedDateDesc(@Param("ssNumber") String ssNumber);
+
+    @Query("SELECT p.medicineName, COUNT(p) FROM Prescription p " +
+            "GROUP BY p.medicineName ORDER BY COUNT(p) DESC")
+    List<Object[]> findTopMedicines();
 }

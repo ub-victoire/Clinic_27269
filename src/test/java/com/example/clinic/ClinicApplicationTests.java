@@ -160,6 +160,59 @@ class ClinicApplicationTests {
 	}
 
 	@Test
+	@Transactional
+	void returnsTopMedicinesAndCompletedDoctorWorkload() throws Exception {
+		String suffix = UUID.randomUUID().toString();
+		LocalDate start = LocalDate.of(2039, 10, 1);
+		LocalDate end = LocalDate.of(2039, 10, 31);
+		Doctor busyDoctor = doctorRepository.saveAndFlush(new Doctor("Busy " + suffix, null));
+		Doctor otherDoctor = doctorRepository.saveAndFlush(new Doctor("Other " + suffix, null));
+		Patient patient = patientRepository.saveAndFlush(new Patient("Bonus Patient " + suffix));
+
+		Appointment startAppointment = appointmentRepository.saveAndFlush(new Appointment(
+				patient, busyDoctor, start, "Start boundary", AppointmentStatus.COMPLETED));
+		Appointment endAppointment = appointmentRepository.saveAndFlush(new Appointment(
+				patient, busyDoctor, end, "End boundary", AppointmentStatus.COMPLETED));
+		appointmentRepository.saveAndFlush(new Appointment(
+				patient, busyDoctor, start.plusDays(1), "Not completed", AppointmentStatus.SCHEDULED));
+		appointmentRepository.saveAndFlush(new Appointment(
+				patient, otherDoctor, start.minusDays(1), "Outside date range", AppointmentStatus.COMPLETED));
+		appointmentRepository.saveAndFlush(new Appointment(
+				patient, otherDoctor, end, "Only scheduled", AppointmentStatus.SCHEDULED));
+
+		savePrescription(startAppointment, "Common medicine " + suffix);
+		savePrescription(endAppointment, "Common medicine " + suffix);
+		savePrescription(endAppointment, "Other medicine " + suffix);
+
+		mockMvc.perform(get("/api/prescriptions/stats/top-medicines"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(2))
+				.andExpect(jsonPath("$[0][0]").value("Common medicine " + suffix))
+				.andExpect(jsonPath("$[0][1]").value(2))
+				.andExpect(jsonPath("$[1][0]").value("Other medicine " + suffix))
+				.andExpect(jsonPath("$[1][1]").value(1));
+
+		mockMvc.perform(get("/api/doctors/workload")
+						.param("start", start.toString())
+						.param("end", end.toString()))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(1))
+				.andExpect(jsonPath("$[0][0]").value(busyDoctor.getFirstName()))
+				.andExpect(jsonPath("$[0][1]").value(busyDoctor.getLastName()))
+				.andExpect(jsonPath("$[0][2]").value(2));
+	}
+
+	private void savePrescription(Appointment appointment, String medicineName) {
+		Prescription prescription = new Prescription();
+		prescription.setMedicineName(medicineName);
+		prescription.setDosage("1 tablet daily");
+		prescription.setDurationDays(5);
+		prescription.setIssuedDate(LocalDate.now());
+		prescription.setAppointment(appointment);
+		prescriptionRepository.saveAndFlush(prescription);
+	}
+
+	@Test
 	void readsLegacyMixedCaseAppointmentStatuses() {
 		AppointmentStatusConverter converter = new AppointmentStatusConverter();
 

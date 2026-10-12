@@ -1,6 +1,7 @@
 package com.example.clinic.service;
 
 import com.example.clinic.dto.DoctorRequest;
+import com.example.clinic.entity.AppointmentStatus;
 import com.example.clinic.entity.Doctor;
 import com.example.clinic.entity.Office;
 import com.example.clinic.entity.Patient;
@@ -11,6 +12,7 @@ import com.example.clinic.repository.PatientRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.time.LocalDate;
 
 @Service
 public class DoctorService {
@@ -45,6 +47,10 @@ public class DoctorService {
 
     public List<Doctor> searchByName(String name) {
         return doctorRepository.searchByName(name);
+    }
+
+    public List<Object[]> getWorkload(LocalDate start, LocalDate end) {
+        return doctorRepository.findWorkload(AppointmentStatus.COMPLETED, start, end);
     }
 
     public String changeOffice(Long doctorId, String officeNumber) {

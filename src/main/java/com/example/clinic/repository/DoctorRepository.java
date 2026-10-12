@@ -1,6 +1,7 @@
 package com.example.clinic.repository;
 
 import com.example.clinic.entity.Doctor;
+import com.example.clinic.entity.AppointmentStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -25,4 +26,13 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
             "OR LOWER(d.lastName) LIKE LOWER(CONCAT('%', :name, '%')) " +
             "ORDER BY d.lastName ASC")
     List<Doctor> searchByName(@Param("name") String name);
+
+    @Query("SELECT d.firstName, d.lastName, COUNT(a) FROM Doctor d " +
+            "JOIN d.appointments a " +
+            "WHERE a.status = :status AND a.date BETWEEN :start AND :end " +
+            "GROUP BY d.doctorId, d.firstName, d.lastName " +
+            "ORDER BY COUNT(a) DESC")
+    List<Object[]> findWorkload(@Param("status") AppointmentStatus status,
+                                @Param("start") java.time.LocalDate start,
+                                @Param("end") java.time.LocalDate end);
 }

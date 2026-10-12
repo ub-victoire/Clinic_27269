@@ -1,0 +1,306 @@
+{
+  "info": {
+    "name": "Clinic Quiz 2 — Core and Bonus Requirements",
+    "description": "Requests for Quiz 2 requirements A1–D4 and both bonus requirements. This collection has not been executed against the application. Replace the ID and ssNumber variables with records that exist in your local Clinic database; successful responses depend on the referenced records and their current state.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080", "type": "string" },
+    { "key": "doctorId", "value": "1", "type": "string" },
+    { "key": "otherDoctorId", "value": "2", "type": "string" },
+    { "key": "missingDoctorId", "value": "999999", "type": "string" },
+    { "key": "patientId", "value": "1", "type": "string" },
+    { "key": "ssNumber", "value": "SS-10001", "type": "string" },
+    { "key": "missingSsNumber", "value": "SS-MISSING", "type": "string" },
+    { "key": "specializationId", "value": "1", "type": "string" },
+    { "key": "officeNumber", "value": "104", "type": "string" },
+    { "key": "occupiedOfficeNumber", "value": "101", "type": "string" },
+    { "key": "appointmentId", "value": "1", "type": "string" },
+    { "key": "scheduledAppointmentId", "value": "4", "type": "string" },
+    { "key": "completedAppointmentId", "value": "2", "type": "string" },
+    { "key": "cancelledAppointmentId", "value": "3", "type": "string" },
+    { "key": "missingAppointmentId", "value": "999999", "type": "string" },
+    { "key": "prescriptionId", "value": "b40c6851-2ffb-4c19-b76a-bc49c7ce7c62", "type": "string" },
+    { "key": "missingPrescriptionId", "value": "b40c6851-2ffb-4c19-b76a-bc49c7ce7c99", "type": "string" },
+    { "key": "futureDate", "value": "2026-10-20", "type": "string" },
+    { "key": "rescheduleDate", "value": "2026-10-30", "type": "string" },
+    { "key": "pastDate", "value": "2026-10-10", "type": "string" },
+    { "key": "rangeStart", "value": "2026-10-01", "type": "string" },
+    { "key": "rangeEnd", "value": "2026-10-31", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "Core requirements",
+      "item": [
+        {
+          "name": "A1 — Add specialization — expected success (200)",
+          "request": {
+            "method": "PUT",
+            "description": "Requires an existing doctor and specialization not already linked.",
+            "url": "{{baseUrl}}/api/doctors/{{doctorId}}/specializations/{{specializationId}}"
+          }
+        },
+        {
+          "name": "A2 — Remove specialization — expected success (200)",
+          "request": {
+            "method": "DELETE",
+            "description": "Removes the association only; requires an existing linked doctor and specialization.",
+            "url": "{{baseUrl}}/api/doctors/{{doctorId}}/specializations/{{specializationId}}"
+          }
+        },
+        {
+          "name": "A3 — List free offices — expected success (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/offices/free"
+          }
+        },
+        {
+          "name": "A4 — Move doctor to office 104 — expected success (200)",
+          "request": {
+            "method": "PATCH",
+            "url": {
+              "raw": "{{baseUrl}}/api/doctors/{{doctorId}}/office?officeNumber={{officeNumber}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "doctors", "{{doctorId}}", "office"],
+              "query": [{ "key": "officeNumber", "value": "{{officeNumber}}" }]
+            }
+          }
+        },
+        {
+          "name": "B1 — Book appointment — expected success (201; saved as SCHEDULED)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": {{patientId}},\n  \"doctorId\": {{doctorId}},\n  \"date\": \"{{futureDate}}\",\n  \"reason\": \"Routine consultation\",\n  \"status\": \"COMPLETED\"\n}"
+            },
+            "url": "{{baseUrl}}/api/appointments/save"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  const appointment = pm.response.json();",
+                  "  if (appointment.appointmentId) pm.collectionVariables.set('appointmentId', String(appointment.appointmentId));",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "B2 — Confirm scheduled appointment — expected success (200)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/appointments/{{appointmentId}}/status?status=CONFIRMED"
+          }
+        },
+        {
+          "name": "B3 — Reschedule appointment — expected success (200)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/appointments/{{appointmentId}}/reschedule?newDate={{rescheduleDate}}"
+          }
+        },
+        {
+          "name": "C1 — Save prescription for completed appointment — expected success (201)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"medicineName\": \"Amoxicillin\",\n  \"dosage\": \"500 mg twice daily\",\n  \"durationDays\": 7\n}"
+            },
+            "url": "{{baseUrl}}/api/prescriptions/save?appointmentId={{completedAppointmentId}}"
+          }
+        },
+        {
+          "name": "C2 — List prescriptions for appointment — expected success (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/prescriptions/appointment/{{completedAppointmentId}}"
+          }
+        },
+        {
+          "name": "C3 — Get patient prescription history — expected success (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/prescriptions/patient/{{ssNumber}}"
+          }
+        },
+        {
+          "name": "C4 — Update prescription — expected success (200)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"medicineName\": \"Amoxicillin\",\n  \"dosage\": \"500 mg three times daily\",\n  \"durationDays\": 5\n}"
+            },
+            "url": "{{baseUrl}}/api/prescriptions/update/{{prescriptionId}}"
+          }
+        },
+        {
+          "name": "C4 — Delete prescription — expected success (200)",
+          "request": {
+            "method": "DELETE",
+            "url": "{{baseUrl}}/api/prescriptions/delete/{{prescriptionId}}"
+          }
+        },
+        {
+          "name": "D1 — Get doctor's agenda — expected success (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/doctors/{{doctorId}}/agenda?date={{futureDate}}"
+          }
+        },
+        {
+          "name": "D2 — Get patient's upcoming appointments — expected success (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/patients/{{ssNumber}}/upcoming"
+          }
+        },
+        {
+          "name": "D3 — Search doctors by name — expected success (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/doctors/search?name=gis"
+          }
+        },
+        {
+          "name": "D4 — Dashboard summary — expected success (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/dashboard/summary"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Expected error responses",
+      "item": [
+        {
+          "name": "A1 — Add duplicate specialization — expected conflict (409)",
+          "request": {
+            "method": "PUT",
+            "description": "Run after A1 succeeds, with the same doctorId and specializationId.",
+            "url": "{{baseUrl}}/api/doctors/{{doctorId}}/specializations/{{specializationId}}"
+          }
+        },
+        {
+          "name": "A4 — Move doctor to occupied office — expected conflict (409)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/doctors/{{doctorId}}/office?officeNumber={{occupiedOfficeNumber}}"
+          }
+        },
+        {
+          "name": "B1 — Book appointment in the past — expected bad request (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": {{patientId}},\n  \"doctorId\": {{doctorId}},\n  \"date\": \"{{pastDate}}\",\n  \"reason\": \"Past date validation\"\n}"
+            },
+            "url": "{{baseUrl}}/api/appointments/save"
+          }
+        },
+        {
+          "name": "B2 — Attempt invalid status transition — expected bad request (400)",
+          "request": {
+            "method": "PATCH",
+            "description": "Use an appointment currently SCHEDULED; SCHEDULED cannot transition directly to COMPLETED.",
+            "url": "{{baseUrl}}/api/appointments/{{scheduledAppointmentId}}/status?status=COMPLETED"
+          }
+        },
+        {
+          "name": "B3 — Reschedule onto another booking — expected conflict (409)",
+          "request": {
+            "method": "PATCH",
+            "description": "Set rescheduleDate to a date where this doctor has another non-cancelled appointment.",
+            "url": "{{baseUrl}}/api/appointments/{{appointmentId}}/reschedule?newDate={{rescheduleDate}}"
+          }
+        },
+        {
+          "name": "B3 — Reschedule cancelled appointment — expected bad request (400)",
+          "request": {
+            "method": "PATCH",
+            "url": "{{baseUrl}}/api/appointments/{{cancelledAppointmentId}}/reschedule?newDate={{rescheduleDate}}"
+          }
+        },
+        {
+          "name": "C1 — Save prescription for non-completed appointment — expected bad request (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"medicineName\": \"Amoxicillin\",\n  \"dosage\": \"500 mg twice daily\",\n  \"durationDays\": 7\n}"
+            },
+            "url": "{{baseUrl}}/api/prescriptions/save?appointmentId={{appointmentId}}"
+          }
+        },
+        {
+          "name": "C1 — Save prescription for missing appointment — expected not found (404)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"medicineName\": \"Amoxicillin\",\n  \"dosage\": \"500 mg twice daily\",\n  \"durationDays\": 7\n}"
+            },
+            "url": "{{baseUrl}}/api/prescriptions/save?appointmentId={{missingAppointmentId}}"
+          }
+        },
+        {
+          "name": "C4 — Delete appointment with prescriptions — expected conflict (409)",
+          "request": {
+            "method": "DELETE",
+            "description": "Use an appointment that currently has at least one prescription.",
+            "url": "{{baseUrl}}/api/appointments/{{completedAppointmentId}}"
+          }
+        },
+        {
+          "name": "D1 — Get agenda for missing doctor — expected not found (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/doctors/{{missingDoctorId}}/agenda?date={{futureDate}}"
+          }
+        },
+        {
+          "name": "D2 — Get upcoming appointments for missing patient — expected not found (404)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/patients/{{missingSsNumber}}/upcoming"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Bonus requirements",
+      "item": [
+        {
+          "name": "Bonus 1 — Most prescribed medicines — expected success (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/prescriptions/stats/top-medicines"
+          }
+        },
+        {
+          "name": "Bonus 2 — Doctor workload — expected success (200)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/doctors/workload?start={{rangeStart}}&end={{rangeEnd}}"
+          }
+        }
+      ]
+    }
+  ]
+}

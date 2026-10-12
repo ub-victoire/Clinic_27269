@@ -47,6 +47,11 @@ public class PrescriptionController {
         return prescriptionService.getByPatientSsNumber(ssNumber);
     }
 
+    @GetMapping("/stats/top-medicines")
+    public List<Object[]> getTopMedicines() {
+        return prescriptionService.getTopMedicines();
+    }
+
     @PutMapping("/update/{id}")
     public ResponseEntity<String> update(@PathVariable UUID id, @RequestBody Prescription prescription) {
         String message = prescriptionService.update(id, prescription);

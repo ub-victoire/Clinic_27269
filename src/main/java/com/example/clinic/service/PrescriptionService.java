@@ -51,6 +51,10 @@ public class PrescriptionService {
         return prescriptionRepository.findByPatientSsNumberOrderByIssuedDateDesc(ssNumber);
     }
 
+    public List<Object[]> getTopMedicines() {
+        return prescriptionRepository.findTopMedicines();
+    }
+
     public String update(UUID id, Prescription prescription) {
         Prescription existing = prescriptionRepository.findById(id).orElse(null);
         if (existing == null) {

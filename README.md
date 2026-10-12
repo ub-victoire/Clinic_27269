@@ -226,6 +226,7 @@ All API routes are under `/api`.
 | GET | `/api/doctors/without-office` | Get doctors without an office, sorted by last name |
 | GET | `/api/doctors/search?name=gis` | Search first and last names without case sensitivity, sorted by last name |
 | GET | `/api/doctors/{doctorId}/agenda?date=YYYY-MM-DD` | Get a doctor's appointments for a date, excluding CANCELLED appointments |
+| GET | `/api/doctors/workload?start=YYYY-MM-DD&end=YYYY-MM-DD` | Get doctors with completed appointments in the date range, most appointments first |
 | PUT | `/api/doctors/{doctorId}/specializations/{specializationId}` | Add a specialization to a doctor |
 | DELETE | `/api/doctors/{doctorId}/specializations/{specializationId}` | Remove a specialization from a doctor |
 | PATCH | `/api/doctors/{doctorId}/office?officeNumber=104` | Move a doctor to an unoccupied office |
@@ -275,6 +276,7 @@ All API routes are under `/api`.
 | POST | `/api/prescriptions/save?appointmentId={appointmentId}` | Save a prescription for a completed appointment |
 | GET | `/api/prescriptions/appointment/{appointmentId}` | Get prescriptions for an appointment |
 | GET | `/api/prescriptions/patient/{ssNumber}` | Get a patient's prescription history, newest first |
+| GET | `/api/prescriptions/stats/top-medicines` | Get medicines grouped by prescription count, most prescribed first |
 | PUT | `/api/prescriptions/update/{id}` | Update prescription medicine, dosage, and duration |
 | DELETE | `/api/prescriptions/delete/{id}` | Delete a prescription |
 
