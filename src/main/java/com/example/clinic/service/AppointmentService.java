@@ -255,9 +255,6 @@ public class AppointmentService {
     }
 
     private boolean isValidStatusTransition(AppointmentStatus currentStatus, AppointmentStatus newStatus) {
-        if (currentStatus == newStatus) {
-            return true;
-        }
         if (currentStatus == AppointmentStatus.SCHEDULED) {
             return newStatus == AppointmentStatus.CONFIRMED || newStatus == AppointmentStatus.CANCELLED;
         }
