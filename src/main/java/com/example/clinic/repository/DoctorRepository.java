@@ -11,6 +11,7 @@ public interface DoctorRepository extends JpaRepository<Doctor, Long> {
     boolean existsByFullNameAndOffice_OfficeId(String fullName, Long officeId);
     boolean existsByFullNameAndOfficeIsNull(String fullName);
     boolean existsByOffice_OfficeId(Long officeId);
+    boolean existsByOffice_OfficeIdAndDoctorIdNot(Long officeId, Long doctorId);
 
     @Query("SELECT DISTINCT d FROM Doctor d JOIN d.specializations s " +
             "WHERE LOWER(s.name) = LOWER(:specializationName)")

@@ -4,6 +4,7 @@ import com.example.clinic.dto.DoctorRequest;
 import com.example.clinic.entity.Doctor;
 import com.example.clinic.entity.Patient;
 import com.example.clinic.service.DoctorService;
+import com.example.clinic.service.DoctorSpecializationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -16,9 +17,11 @@ import java.util.List;
 public class DoctorController {
 
     private final DoctorService doctorService;
+    private final DoctorSpecializationService doctorSpecializationService;
 
-    public DoctorController(DoctorService doctorService) {
+    public DoctorController(DoctorService doctorService, DoctorSpecializationService doctorSpecializationService) {
         this.doctorService = doctorService;
+        this.doctorSpecializationService = doctorSpecializationService;
     }
 
     @PostMapping
@@ -40,6 +43,48 @@ public class DoctorController {
     @GetMapping("/without-office")
     public List<Doctor> getWithoutOffice() {
         return doctorService.getWithoutOffice();
+    }
+
+    @PutMapping("/{doctorId}/specializations/{specializationId}")
+    public ResponseEntity<String> addSpecialization(@PathVariable Long doctorId,
+                                                     @PathVariable Long specializationId) {
+        String message = doctorSpecializationService.addSpecialization(doctorId, specializationId);
+        if (message.equals("The doctor with that id does not exist")
+                || message.equals("The specialization with that id does not exist")) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(message);
+        } else if (message.equals("The doctor already has that specialization")) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(message);
+        } else {
+            return ResponseEntity.ok(message);
+        }
+    }
+
+    @DeleteMapping("/{doctorId}/specializations/{specializationId}")
+    public ResponseEntity<String> removeSpecialization(@PathVariable Long doctorId,
+                                                        @PathVariable Long specializationId) {
+        String message = doctorSpecializationService.removeSpecialization(doctorId, specializationId);
+        if (message.equals("The doctor with that id does not exist")
+                || message.equals("The specialization with that id does not exist")) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(message);
+        } else if (message.equals("The doctor does not have that specialization")) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(message);
+        } else {
+            return ResponseEntity.ok(message);
+        }
+    }
+
+    @PatchMapping("/{doctorId}/office")
+    public ResponseEntity<String> changeOffice(@PathVariable Long doctorId,
+                                                @RequestParam String officeNumber) {
+        String message = doctorService.changeOffice(doctorId, officeNumber);
+        if (message.equals("The doctor with that id does not exist")
+                || message.equals("The office with that number does not exist")) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(message);
+        } else if (message.equals("The office is already occupied")) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(message);
+        } else {
+            return ResponseEntity.ok(message);
+        }
     }
 
     @GetMapping("/{id}/patients")

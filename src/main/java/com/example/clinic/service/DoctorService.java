@@ -43,6 +43,25 @@ public class DoctorService {
         return doctorRepository.findDoctorsWithoutOffice();
     }
 
+    public String changeOffice(Long doctorId, String officeNumber) {
+        Doctor doctor = doctorRepository.findById(doctorId).orElse(null);
+        if (doctor == null) {
+            return "The doctor with that id does not exist";
+        }
+
+        Office office = officeRepository.findByRoomNumber(officeNumber).orElse(null);
+        if (office == null) {
+            return "The office with that number does not exist";
+        }
+        if (doctorRepository.existsByOffice_OfficeIdAndDoctorIdNot(office.getOfficeId(), doctorId)) {
+            return "The office is already occupied";
+        }
+
+        doctor.setOffice(office);
+        doctorRepository.save(doctor);
+        return "Office changed successfully";
+    }
+
     public List<Patient> getPatients(Long doctorId) {
         if (!doctorRepository.existsById(doctorId)) {
             throw new ResourceNotFoundException("The doctor with that id does not exist");

@@ -33,6 +33,11 @@ public class OfficeController {
         return officeService.getAll();
     }
 
+    @GetMapping("/free")
+    public List<Office> getFreeOffices() {
+        return officeService.getFreeOffices();
+    }
+
     @GetMapping("/{id}")
     public Office getById(@PathVariable Long id) {
         return officeService.getById(id);

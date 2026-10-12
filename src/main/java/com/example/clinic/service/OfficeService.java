@@ -24,6 +24,10 @@ public class OfficeService {
         return officeRepository.findAll();
     }
 
+    public List<Office> getFreeOffices() {
+        return officeRepository.findFreeOffices();
+    }
+
     public Office getById(Long id) {
         return officeRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Office not found with id: " + id));

@@ -198,6 +198,7 @@ All API routes are under `/api`.
 | --- | --- | --- |
 | POST | `/api/offices` | Create an office |
 | GET | `/api/offices` | Get all offices |
+| GET | `/api/offices/free` | Get unassigned offices ordered by room number |
 | GET | `/api/offices/{id}` | Get office by id |
 | PUT | `/api/offices/{id}` | Update office |
 | DELETE | `/api/offices/{id}` | Delete office |
@@ -222,6 +223,9 @@ All API routes are under `/api`.
 | GET | `/api/doctors` | Get all doctors |
 | GET | `/api/doctors/specialization/{specializationName}` | Get doctors holding a specialization, case-insensitive |
 | GET | `/api/doctors/without-office` | Get doctors without an office, sorted by last name |
+| PUT | `/api/doctors/{doctorId}/specializations/{specializationId}` | Add a specialization to a doctor |
+| DELETE | `/api/doctors/{doctorId}/specializations/{specializationId}` | Remove a specialization from a doctor |
+| PATCH | `/api/doctors/{doctorId}/office?officeNumber=104` | Move a doctor to an unoccupied office |
 | GET | `/api/doctors/{id}` | Get doctor by id |
 | GET | `/api/doctors/{id}/patients` | Get distinct patients who have appointments with the doctor |
 | PUT | `/api/doctors/{id}` | Update doctor |
@@ -266,6 +270,14 @@ All API routes are under `/api`.
 | POST | `/api/doctor-specializations` | Link a doctor to a specialization |
 | GET | `/api/doctor-specializations` | Get all doctor-specialization links |
 | DELETE | `/api/doctor-specializations/{doctorId}/{specializationId}` | Remove a link |
+
+### Doctor Specializations and Office Assignment
+
+- Adding a specialization preserves the doctor's other links. The request returns HTTP 200 with `Specialization added to the doctor`; a duplicate returns HTTP 409 with `The doctor already has that specialization`.
+- Removing a specialization removes only its doctor-specialization link, not the specialization record. A successful request returns HTTP 200 with `Specialization removed from the doctor`; a missing link returns HTTP 409 with `The doctor does not have that specialization`.
+- Missing doctors return HTTP 404 with `The doctor with that id does not exist`; missing specializations return HTTP 404 with `The specialization with that id does not exist`.
+- `GET /api/offices/free` uses offices with no assigned doctor, ordered by `roomNumber`.
+- `PATCH /api/doctors/{doctorId}/office?officeNumber=104` looks up `officeNumber` using the Office entity's `roomNumber`. A missing doctor returns HTTP 404 with `The doctor with that id does not exist`; a missing office returns HTTP 404 with `The office with that number does not exist`; an office assigned to another doctor returns HTTP 409 with `The office is already occupied`. Success returns HTTP 200 with `Office changed successfully`.
 
 ### Part A Query Rules
 

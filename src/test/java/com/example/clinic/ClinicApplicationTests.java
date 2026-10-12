@@ -5,6 +5,7 @@ import com.example.clinic.entity.AppointmentStatus;
 import com.example.clinic.entity.AppointmentStatusConverter;
 import com.example.clinic.entity.Doctor;
 import com.example.clinic.entity.DoctorSpecialization;
+import com.example.clinic.entity.DoctorSpecializationId;
 import com.example.clinic.entity.Office;
 import com.example.clinic.entity.Patient;
 import com.example.clinic.entity.Specialization;
@@ -37,7 +38,11 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -85,6 +90,121 @@ class ClinicApplicationTests {
 
 		assertThat(converter.convertToEntityAttribute("Scheduled")).isEqualTo(AppointmentStatus.SCHEDULED);
 		assertThat(AppointmentStatus.fromJson("scheduled")).isEqualTo(AppointmentStatus.SCHEDULED);
+	}
+
+	@Test
+	@Transactional
+	void addsSpecializationWithoutReplacingExistingAndReportsConflictsAndMissingRecords() throws Exception {
+		String suffix = UUID.randomUUID().toString();
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("A1-DOCTOR-" + suffix, null));
+		Specialization existing = specializationRepository.saveAndFlush(new Specialization("A1-EXISTING-" + suffix));
+		Specialization requested = specializationRepository.saveAndFlush(new Specialization("A1-REQUESTED-" + suffix));
+		doctorSpecializationRepository.saveAndFlush(new DoctorSpecialization(doctor, existing));
+
+		mockMvc.perform(put("/api/doctors/{doctorId}/specializations/{specializationId}",
+						doctor.getDoctorId(), requested.getSpecializationId()))
+				.andExpect(status().isOk())
+				.andExpect(content().string("Specialization added to the doctor"));
+
+		assertThat(doctorSpecializationRepository.findByDoctor_DoctorId(doctor.getDoctorId()))
+				.extracting(link -> link.getSpecialization().getSpecializationId())
+				.containsExactlyInAnyOrder(existing.getSpecializationId(), requested.getSpecializationId());
+
+		mockMvc.perform(put("/api/doctors/{doctorId}/specializations/{specializationId}",
+						doctor.getDoctorId(), requested.getSpecializationId()))
+				.andExpect(status().isConflict())
+				.andExpect(content().string("The doctor already has that specialization"));
+		mockMvc.perform(put("/api/doctors/{doctorId}/specializations/{specializationId}",
+						Long.MAX_VALUE, requested.getSpecializationId()))
+				.andExpect(status().isNotFound())
+				.andExpect(content().string("The doctor with that id does not exist"));
+		mockMvc.perform(put("/api/doctors/{doctorId}/specializations/{specializationId}",
+						doctor.getDoctorId(), Long.MAX_VALUE))
+				.andExpect(status().isNotFound())
+				.andExpect(content().string("The specialization with that id does not exist"));
+	}
+
+	@Test
+	@Transactional
+	void removesOnlyDoctorSpecializationAssociation() throws Exception {
+		String suffix = UUID.randomUUID().toString();
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("A2-DOCTOR-" + suffix, null));
+		Specialization specialization = specializationRepository.saveAndFlush(new Specialization("A2-SPECIALIZATION-" + suffix));
+		DoctorSpecializationId associationId = new DoctorSpecializationId(
+				doctor.getDoctorId(), specialization.getSpecializationId());
+		doctorSpecializationRepository.saveAndFlush(new DoctorSpecialization(doctor, specialization));
+
+		mockMvc.perform(delete("/api/doctors/{doctorId}/specializations/{specializationId}",
+						doctor.getDoctorId(), specialization.getSpecializationId()))
+				.andExpect(status().isOk())
+				.andExpect(content().string("Specialization removed from the doctor"));
+
+		assertThat(doctorSpecializationRepository.existsById(associationId)).isFalse();
+		assertThat(specializationRepository.existsById(specialization.getSpecializationId())).isTrue();
+
+		mockMvc.perform(delete("/api/doctors/{doctorId}/specializations/{specializationId}",
+						doctor.getDoctorId(), specialization.getSpecializationId()))
+				.andExpect(status().isConflict())
+				.andExpect(content().string("The doctor does not have that specialization"));
+		mockMvc.perform(delete("/api/doctors/{doctorId}/specializations/{specializationId}",
+						Long.MAX_VALUE, specialization.getSpecializationId()))
+				.andExpect(status().isNotFound())
+				.andExpect(content().string("The doctor with that id does not exist"));
+		mockMvc.perform(delete("/api/doctors/{doctorId}/specializations/{specializationId}",
+						doctor.getDoctorId(), Long.MAX_VALUE))
+				.andExpect(status().isNotFound())
+				.andExpect(content().string("The specialization with that id does not exist"));
+	}
+
+	@Test
+	@Transactional
+	void listsUnassignedOfficesInRoomNumberOrder() throws Exception {
+		String suffix = UUID.randomUUID().toString();
+		Office secondFree = officeRepository.saveAndFlush(new Office("A3-FREE-02-" + suffix));
+		Office assigned = officeRepository.saveAndFlush(new Office("A3-ASSIGNED-" + suffix));
+		Office firstFree = officeRepository.saveAndFlush(new Office("A3-FREE-01-" + suffix));
+		doctorRepository.saveAndFlush(new Doctor("A3-DOCTOR-" + suffix, assigned));
+
+		var freeOffices = officeRepository.findFreeOffices().stream()
+				.filter(office -> List.of(firstFree.getOfficeId(), secondFree.getOfficeId())
+						.contains(office.getOfficeId()))
+				.toList();
+		assertThat(freeOffices).extracting(Office::getOfficeId)
+				.containsExactly(firstFree.getOfficeId(), secondFree.getOfficeId());
+		mockMvc.perform(get("/api/offices/free"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$[?(@.officeId == " + assigned.getOfficeId() + ")]").isEmpty());
+	}
+
+	@Test
+	@Transactional
+	void changesDoctorOfficeAndReportsMissingOrOccupiedOffices() throws Exception {
+		String suffix = UUID.randomUUID().toString();
+		Office currentOffice = officeRepository.saveAndFlush(new Office("A4-CURRENT-" + suffix));
+		Office targetOffice = officeRepository.saveAndFlush(new Office("A4-TARGET-" + suffix));
+		Office occupiedOffice = officeRepository.saveAndFlush(new Office("A4-OCCUPIED-" + suffix));
+		Doctor doctor = doctorRepository.saveAndFlush(new Doctor("A4-DOCTOR-" + suffix, currentOffice));
+		doctorRepository.saveAndFlush(new Doctor("A4-OTHER-DOCTOR-" + suffix, occupiedOffice));
+
+		mockMvc.perform(patch("/api/doctors/{doctorId}/office", doctor.getDoctorId())
+						.param("officeNumber", targetOffice.getRoomNumber()))
+				.andExpect(status().isOk())
+				.andExpect(content().string("Office changed successfully"));
+		assertThat(doctorRepository.findById(doctor.getDoctorId()).orElseThrow().getOffice().getOfficeId())
+				.isEqualTo(targetOffice.getOfficeId());
+
+		mockMvc.perform(patch("/api/doctors/{doctorId}/office", doctor.getDoctorId())
+						.param("officeNumber", occupiedOffice.getRoomNumber()))
+				.andExpect(status().isConflict())
+				.andExpect(content().string("The office is already occupied"));
+		mockMvc.perform(patch("/api/doctors/{doctorId}/office", doctor.getDoctorId())
+						.param("officeNumber", "A4-MISSING-" + suffix))
+				.andExpect(status().isNotFound())
+				.andExpect(content().string("The office with that number does not exist"));
+		mockMvc.perform(patch("/api/doctors/{doctorId}/office", Long.MAX_VALUE)
+						.param("officeNumber", targetOffice.getRoomNumber()))
+				.andExpect(status().isNotFound())
+				.andExpect(content().string("The doctor with that id does not exist"));
 	}
 
 	@Test

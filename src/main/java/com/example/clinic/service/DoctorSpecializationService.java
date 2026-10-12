@@ -32,6 +32,43 @@ public class DoctorSpecializationService {
         return doctorSpecializationRepository.findAll();
     }
 
+    public String addSpecialization(Long doctorId, Long specializationId) {
+        Doctor doctor = doctorRepository.findById(doctorId).orElse(null);
+        if (doctor == null) {
+            return "The doctor with that id does not exist";
+        }
+
+        Specialization specialization = specializationRepository.findById(specializationId).orElse(null);
+        if (specialization == null) {
+            return "The specialization with that id does not exist";
+        }
+
+        DoctorSpecializationId id = new DoctorSpecializationId(doctorId, specializationId);
+        if (doctorSpecializationRepository.existsById(id)) {
+            return "The doctor already has that specialization";
+        }
+
+        doctorSpecializationRepository.save(new DoctorSpecialization(doctor, specialization));
+        return "Specialization added to the doctor";
+    }
+
+    public String removeSpecialization(Long doctorId, Long specializationId) {
+        if (!doctorRepository.existsById(doctorId)) {
+            return "The doctor with that id does not exist";
+        }
+        if (!specializationRepository.existsById(specializationId)) {
+            return "The specialization with that id does not exist";
+        }
+
+        DoctorSpecializationId id = new DoctorSpecializationId(doctorId, specializationId);
+        if (!doctorSpecializationRepository.existsById(id)) {
+            return "The doctor does not have that specialization";
+        }
+
+        doctorSpecializationRepository.deleteById(id);
+        return "Specialization removed from the doctor";
+    }
+
     public DoctorSpecialization getById(Long doctorId, Long specializationId) {
         DoctorSpecializationId id = new DoctorSpecializationId(doctorId, specializationId);
         return doctorSpecializationRepository.findById(id)
