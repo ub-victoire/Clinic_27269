@@ -33,9 +33,9 @@ build/
 !**/src/test/**/build/
 
 ### VS Code ###
-.vscode/
 
 # Sensitive
 application-local.properties
 application-secret.properties
-.env
+config.bat
+node_modules
