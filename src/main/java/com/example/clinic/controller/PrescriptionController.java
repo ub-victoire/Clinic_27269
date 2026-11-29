@@ -32,6 +32,16 @@ public class PrescriptionController {
         }
     }
 
+    @GetMapping
+    public List<Prescription> getAll() {
+        return prescriptionService.getAll();
+    }
+
+    @GetMapping("/{id}")
+    public Prescription getById(@PathVariable UUID id) {
+        return prescriptionService.getById(id);
+    }
+
     @GetMapping("/appointment/{appointmentId}")
     public ResponseEntity<?> getByAppointment(@PathVariable Long appointmentId) {
         var prescriptions = prescriptionService.getByAppointment(appointmentId);

@@ -3,6 +3,7 @@ package com.example.clinic.service;
 import com.example.clinic.entity.Appointment;
 import com.example.clinic.entity.AppointmentStatus;
 import com.example.clinic.entity.Prescription;
+import com.example.clinic.exception.ResourceNotFoundException;
 import com.example.clinic.repository.AppointmentRepository;
 import com.example.clinic.repository.PrescriptionRepository;
 import org.springframework.stereotype.Service;
@@ -38,6 +39,15 @@ public class PrescriptionService {
         prescription.setAppointment(appointment);
         prescriptionRepository.save(prescription);
         return "Prescription saved successfully";
+    }
+
+    public List<Prescription> getAll() {
+        return prescriptionRepository.findAll();
+    }
+
+    public Prescription getById(UUID id) {
+        return prescriptionRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Prescription not found with id: " + id));
     }
 
     public Optional<List<Prescription>> getByAppointment(Long appointmentId) {
